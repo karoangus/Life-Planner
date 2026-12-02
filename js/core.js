@@ -6649,8 +6649,10 @@ function autoLocalBackup(){
     localStorage.setItem(STORE_KEY, JSON.stringify(DB));
   }catch(e){ /* auto backup failed silently, the daily reminder modal is the fallback */ }
 }
+/* the backup reminder now rings once a week instead of every day */
+const WEEK_MS = 7*DAY_MS;
 function checkBackupReminder(){
-  if(Date.now() - (DB.lastBackupReminder||0) >= DAY_MS){
+  if(Date.now() - (DB.lastBackupReminder||0) >= WEEK_MS){
     openModal('backupReminderModalBg');
     DB.lastBackupReminder = Date.now();
     localStorage.setItem(STORE_KEY, JSON.stringify(DB));

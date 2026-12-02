@@ -586,7 +586,7 @@
     "🔕 اجازه اعلان داده نشد.": "🔕 Notification permission was not granted.",
     "🛠️ شخصی‌سازی نوار پایین": "🛠️ Customize the bottom bar",
     "بیشترین استریک ۱۰۰ روز": "A 100-day best streak",
-    "یادآوری روزانه پشتیبان": "Daily backup reminder",
+    "یادآوری هفتگی پشتیبان": "Weekly backup reminder",
     "۵ نفس عمیق و آرام بکش.": "Take 5 deep, slow breaths.",
     "⚠️ بازه زمانی نامعتبره": "⚠️ Invalid time range",
     "⚡ حالت‌های آماده فوکوس": "⚡ Ready-made focus modes",
