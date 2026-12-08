@@ -16,9 +16,15 @@ input[type=text], input[type=date], input[type=time], input[type=number] { font-
 .jalali-day, .pomo-score, .pomo-stat-mini .n, .pomo-focus-time,
 .pomo-result-score { font-family: Vazirmatn, sans-serif; }
 
-/* Limit line lengths on large displays without constraining full-width overlays. */
+/* Center readable workspaces at tablet-landscape sizes as well as on desktop.
+   The weekly grid gets its own tighter measure so seven day columns don't turn
+   into oversized blocks on ultrawide screens. Its hour geometry is unchanged,
+   keeping drag, resize and the current-time marker in sync with JavaScript. */
+@media (min-width: 768px) {
+  .main > .view { max-width: 920px; margin-inline: auto; }
+  .main > #view-calendar { max-width: 760px; }
+}
 @media (min-width: 1080px) {
-  .main > .view { max-width: 1120px; }
   .sheet-body { overscroll-behavior: contain; }
   .bottom-nav { overflow-y: auto; scrollbar-width: thin; }
 }

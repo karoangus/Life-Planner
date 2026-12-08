@@ -45,12 +45,41 @@ try {
     });
     assert.ok(layout.font && layout.family.includes('Vazirmatn'), `font at ${width}`);
     assert.ok(layout.scrollWidth <= layout.viewport, `horizontal overflow at ${width}`);
+    if (width >= 768) assert.ok(layout.viewWidth <= 921, `content width at ${width}`);
     if (width >= 1080) {
-      assert.ok(layout.viewWidth <= 1121, `content width at ${width}`);
       assert.ok(layout.viewRight <= layout.drawerLeft + 1, `navigation overlap at ${width}`);
     }
     if (width === 1280) assert.equal(layout.columns, 1, 'laptop dashboard fits in one column');
     console.log(`✅ responsive workspace at ${width}px`);
+  }
+  // Real event geometry at landscape widths: the grid must not grow with the
+  // monitor, while the 52px/hour interaction coordinate system stays intact.
+  await page.evaluate(() => {
+    DB.events = [{id:'workspace-event', title:'جلسه کاری', days:[1], startMin:600, endMin:660,
+      startHour:10, endHour:11, active:true}];
+    showView('calendar');
+    renderCalendar();
+  });
+  for (const [width, height] of [[390,844], [844,390], [1024,768], [1280,800], [1920,1080], [2560,1440]]) {
+    await page.setViewport({width, height});
+    const calendar = await page.evaluate(() => {
+      const view = document.querySelector('#view-calendar').getBoundingClientRect();
+      const card = document.querySelector('.calendar-card').getBoundingClientRect();
+      const block = document.querySelector('[data-event-id="workspace-event"]').getBoundingClientRect();
+      const day = document.querySelector('.lp-cal-day').getBoundingClientRect();
+      const row = document.querySelector('.lp-cal-hour').getBoundingClientRect();
+      return {viewWidth:view.width, cardWidth:card.width, blockWidth:block.width, blockHeight:block.height,
+        dayWidth:day.width, hourHeight:row.height, overflow:document.documentElement.scrollWidth > innerWidth};
+    });
+    assert.ok(!calendar.overflow, `calendar overflow at ${width}`);
+    assert.ok(Math.abs(calendar.hourHeight - 52) < 0.1, `hour geometry at ${width}`);
+    assert.ok(Math.abs(calendar.blockHeight - 50) < 0.1, `event duration geometry at ${width}`);
+    assert.ok(calendar.blockWidth <= calendar.dayWidth, `event fits in day at ${width}`);
+    if (width >= 768) {
+      assert.ok(calendar.viewWidth <= 761 && calendar.cardWidth <= 761, `compact calendar at ${width}`);
+      assert.ok(calendar.blockWidth <= 103, `compact event at ${width}`);
+    } else assert.ok(calendar.viewWidth > width * .85, 'mobile uses available width');
+    console.log(`✅ calendar event geometry at ${width}×${height}`);
   }
   const sw = fs.readFileSync(path.join(root, 'sw.js'), 'utf8');
   assert.ok(sw.includes('./fonts/Vazirmatn-Variable.woff2') && sw.includes('css/workspace.css'));
