@@ -1807,6 +1807,10 @@
   };
   for(var _k2412 in EXTRA_V2412){ if(Object.prototype.hasOwnProperty.call(EXTRA_V2412, _k2412)) EXACT[_k2412] = EXTRA_V2412[_k2412]; }
 
+  EXACT['📱 نمای گوشی'] = '📱 Phone layout';
+  EXACT['چیدمان موبایل را در یک قاب جمع‌وجور و وسط صفحه نمایش بده؛ روی گوشی عرض صفحه حفظ می‌شود.'] = 'Show the mobile layout in a centered, comfortable-width frame; phones keep their full width.';
+  EXACT['📱 فعال کردن نمای گوشی'] = '📱 Enable phone layout';
+
   /* v24.14: copying a calendar occurrence */
   EXACT['📋 کپی این رویداد'] = '📋 Copy this event';
   EXACT['⚠️ زمان آزاد قابل نمایشی برای کپی این رویداد پیدا نشد'] = '⚠️ No visible free time was found for this copy';

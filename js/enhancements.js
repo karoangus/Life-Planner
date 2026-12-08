@@ -7,6 +7,21 @@
 /* ============ LIFE PLANNER v7.1 ENHANCEMENTS ============ */
 const LP_FONT_KEY = 'lifePlannerFontSize_v2';
 const LP_UI_SCALE_KEY = 'lifePlannerUIScale_v1';
+const LP_PHONE_LAYOUT_KEY = 'lifePlannerPhoneLayout_v1';
+function applyPhoneLayout(){
+  const enabled = localStorage.getItem(LP_PHONE_LAYOUT_KEY) === '1';
+  document.documentElement.classList.toggle('lp-phone', enabled);
+  const box = document.getElementById('settingsPhoneLayout');
+  if(box) box.checked = enabled;
+}
+function setSettingsPhoneLayout(enabled){
+  localStorage.setItem(LP_PHONE_LAYOUT_KEY, enabled ? '1' : '0');
+  closeSheet();
+  applyPhoneLayout();
+  if(document.getElementById('view-calendar')?.classList.contains('active')) renderCalendar();
+}
+window.setSettingsPhoneLayout = setSettingsPhoneLayout;
+window.applyPhoneLayout = applyPhoneLayout;
 const LP_UI_SCALES = { small:0.90, medium:1, large:1.10, xlarge:1.20 };
 function applyLPUIScale(){ const key=localStorage.getItem(LP_UI_SCALE_KEY)||'medium'; document.documentElement.style.setProperty('--lp-ui-scale', String(LP_UI_SCALES[key]||1)); }
 const LP_MANUAL_XP_TAG = 'lifePlannerManualXp_v1';
@@ -36,6 +51,7 @@ function renderMotivationV64(){
 
 function renderSettings(){
   ensureV64Data();
+  applyPhoneLayout();
   const font=document.getElementById('settingsFontSize');
   if(font) font.value=localStorage.getItem(LP_FONT_KEY)||'medium';
   const ui=document.getElementById('settingsUIScale');

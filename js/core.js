@@ -705,7 +705,8 @@ function showThemePanel(){
     if(!dragging) return; dragging=false;
     const dy = e.changedTouches[0].clientY - startY;
     drawer.style.transition='';
-    if(dy>120) closeSheet(); else drawer.style.transform='';
+    drawer.style.transform='';
+    if(dy>120) closeSheet();
   });
 })();
 setInterval(()=>{ if(document.getElementById('view-city')?.classList.contains('active')) renderCityScene(); }, 60000);
@@ -6016,7 +6017,7 @@ function lpCalendarSig(){
       eventDays(e).join(','),e.cat||'',e.color||'',e.difficulty||'',
       lpEventActive(e)?'1':'0',e.reminder?'1':'0'].join(':')).join('|')
       + '#' + (document.documentElement.getAttribute('data-theme')||'')
-      + '#' + window.innerWidth;
+      + '#' + window.innerWidth + '#' + document.documentElement.classList.contains('lp-phone');
   }catch(_){ return ''; } // never let the guard break a render
 }
 function renderCalendar(){
@@ -6411,6 +6412,7 @@ function buildBackupPayload(){
     fontSize:localStorage.getItem('lifePlannerFontSize_v2')||localStorage.getItem('lifePlannerFontSize_v1')||'medium',
     activeTheme:localStorage.getItem(THEME_KEY)||'dark',
     uiScale:localStorage.getItem('lifePlannerUIScale_v1')||'medium',
+    phoneLayout:localStorage.getItem('lifePlannerPhoneLayout_v1')||'0',
     pinnedNav:[...PINNED_VIEWS],
     pinnedNavCount:PINNED_VIEW_COUNT,
     pinnedNavExtra:[...PINNED_VIEWS_EXTRA],
@@ -6466,6 +6468,10 @@ document.getElementById('importFile').onchange = (e)=>{
       if(restoredUI){
         if(restoredUI.fontSize) localStorage.setItem('lifePlannerFontSize_v2',restoredUI.fontSize);
         if(restoredUI.uiScale) localStorage.setItem('lifePlannerUIScale_v1',restoredUI.uiScale);
+        if(restoredUI.phoneLayout === '0' || restoredUI.phoneLayout === '1'){
+          localStorage.setItem('lifePlannerPhoneLayout_v1',restoredUI.phoneLayout);
+          if(window.applyPhoneLayout) window.applyPhoneLayout();
+        }
         if(restoredUI.activeTheme && THEME_META[restoredUI.activeTheme]) useTheme(restoredUI.activeTheme);
         if(Array.isArray(restoredUI.pinnedNav)){
           const restoredNav=restoredUI.pinnedNav;
@@ -6665,7 +6671,7 @@ applyCrisisTheme(DB.crisis.active);
 checkCriticalCrisis();
 
 /* ============ APP UPDATE CHECK ============ */
-const LP_APP_VERSION='24.16';
+const LP_APP_VERSION='24.17';
 let lpUpdateShown=false;
 function showLifePlannerUpdate(v){
   if(lpUpdateShown)return;
