@@ -12,7 +12,7 @@
 </p>
 
 <p align="center">
-  <img src="https://img.shields.io/badge/نسخه-24.15-00e5ff?style=for-the-badge&logoColor=white" alt="Version 24.15" />
+  <img src="https://img.shields.io/badge/نسخه-24.16-00e5ff?style=for-the-badge&logoColor=white" alt="Version 24.16" />
   <img src="https://img.shields.io/badge/نوع_برنامه-PWA_آفلاین-2ee6a6?style=for-the-badge" alt="PWA Offline" />
   <img src="https://img.shields.io/badge/وابستگی-صفر_(Pure_JS)-8b6bff?style=for-the-badge" alt="Zero Dependencies" />
   <img src="https://img.shields.io/badge/حریم_خصوصی-LocalFirst_(100%25)-ff5470?style=for-the-badge" alt="Privacy First" />
@@ -330,6 +330,12 @@ npm test
 ---
 
 ## 🆕 تاریخچه تغییرات نسخه‌های اخیر
+
+### ✨ نسخه 24.16 — چیدمان جمع‌وجور افقی
+
+- فضای کار در صفحه‌های عریض محدود و وسط‌چین شده و تقویم هفتگی عرض مناسب‌تری دارد تا ستون‌ها و بلوک‌ها کشیده نشوند.
+- ارتفاع ساعت‌ها و محاسبات جابه‌جایی و تغییر اندازهٔ رویدادها بدون تغییر مانده‌اند.
+- نسخه به `24.16` و کش به `const CACHE_NAME = 'life-planner-cache-v115';` تغییر کرد.
 
 ### ✨ نسخه 24.15 — فونت و فضای کار لپ‌تاپ
 
