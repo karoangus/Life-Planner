@@ -37,3 +37,75 @@ input[type=text], input[type=date], input[type=time], input[type=number] { font-
     grid-column: 1 !important; grid-row: auto !important;
   }
 }
+
+/* Optional phone layout. It uses normal document scrolling; only the mobile
+   navigation and drawer are fixed, just as they are on an actual phone. */
+@media (min-width: 481px) {
+  html.lp-phone .app { width: min(100%, 480px); margin-inline: auto; }
+  html.lp-phone .main { margin: 0; padding: 18px 12px 84px; }
+  html.lp-phone .bottom-nav {
+    inset: auto 0 0; margin-inline: auto; width: min(100%, 480px);
+    height: 72px; box-sizing: border-box; flex-direction: row; flex-wrap: wrap;
+    justify-content: space-around; gap: 0; padding: 6px 7px calc(6px + env(safe-area-inset-bottom));
+    border: 0; border-top: 1px solid var(--refresh-line); overflow: visible;
+    background: color-mix(in srgb,var(--bg2) 78%,transparent);
+    box-shadow: 0 -4px 24px rgba(0,0,0,.25);
+  }
+  html.lp-phone .bottom-nav .bnav-item, html.lp-phone .bottom-nav .bnav-more {
+    display:flex; flex:1; width:auto; min-width:0; padding:4px 6px; gap:2px; border-radius:10px;
+  }
+  html.lp-phone .bottom-nav .bnav-item .bic, html.lp-phone .bottom-nav .bnav-more .bic { font-size:19px; }
+  html.lp-phone .bottom-nav .bnav-item span, html.lp-phone .bottom-nav .bnav-more span { max-width:54px; }
+  html.lp-phone .bottom-nav.extended { height:auto; min-height:72px; }
+  html.lp-phone .bottom-nav.extended .bnav-extras-row {
+    display:flex; flex:0 0 100%; width:100%; flex-direction:row; justify-content:center; gap:4px; overflow:visible;
+  }
+  html.lp-phone .bottom-nav.extended .bnav-extras-row .bnav-item { flex:0 1 80px; max-width:80px; padding:4px 6px; }
+  html.lp-phone .bottom-nav.extended ~ .main { padding-bottom:132px; }
+  html.lp-phone .sheet-overlay { display:block !important; }
+  html.lp-phone .sheet-drawer {
+    inset:auto 0 0; margin-inline:auto; width:min(100%, 480px); max-height:92vh;
+    border:0; border-top:1px solid var(--line2); border-radius:22px 22px 0 0;
+    transform:translateY(100%); transition:.35s cubic-bezier(.32,1.04,.64,1);
+    background:color-mix(in srgb,var(--bg2) 82%,transparent);
+    box-shadow:0 -8px 40px rgba(0,0,0,.4);
+  }
+  html.lp-phone .sheet-drawer.open { transform:translateY(0); }
+  html.lp-phone .sheet-handle-row { display:flex; }
+  html.lp-phone .sheet-header .sheet-close { display:flex; }
+  html.lp-phone .sheet-header { padding:0 18px 14px; }
+  html.lp-phone .sheet-brand-mark { width:34px; height:34px; border-radius:10px; }
+  html.lp-phone .sheet-xp { margin:0 12px 12px; padding:12px 14px; border-radius:14px; }
+  html.lp-phone .sheet-body { padding:0 12px calc(20px + env(safe-area-inset-bottom)); }
+  html.lp-phone .sheet-nav-item { padding:12px; font-size:14px; margin:0 0 2px; }
+  html.lp-phone #view-dashboard .dash-grid { grid-template-columns:minmax(0,1fr) !important; }
+  html.lp-phone #view-dashboard .dash-grid > section { grid-column:1 !important; grid-row:auto !important; }
+  html.lp-phone #view-dashboard .dash-stats { grid-template-columns:repeat(2,minmax(0,1fr)); }
+  html.lp-phone #view-dashboard .dash-hero { padding:17px 16px; min-height:108px; border-radius:20px; }
+  html.lp-phone #view-dashboard .dash-hero h1 { font-size:25px; }
+  html.lp-phone #view-dashboard .dash-motivation, html.lp-phone #view-dashboard .dash-tile, html.lp-phone .card { padding:14px; }
+  html.lp-phone .topbar { gap:10px; margin-bottom:17px; }
+  html.lp-phone .topbar h1 { font-size:21px; }
+  html.lp-phone .top-actions { gap:7px; }
+  html.lp-phone .g4, html.lp-phone .g3, html.lp-phone .g2 { grid-template-columns:1fr; }
+  html.lp-phone .settings-theme-grid, html.lp-phone .reward-list { grid-template-columns:1fr; }
+  html.lp-phone .settings-actions .btn { min-width:100%; }
+  html.lp-phone .settings-version-card { align-items:flex-start; flex-direction:column; }
+  html.lp-phone .pomo-preset-grid, html.lp-phone .pomo-stat-grid { grid-template-columns:1fr 1fr; }
+  html.lp-phone .pomo-preset[data-pomo-preset="custom"], html.lp-phone .pomo-stat-mini.avg-daily { grid-column:1/-1; }
+  html.lp-phone .pomo-v66-row { grid-template-columns:1fr; }
+  html.lp-phone .calendar-intro { align-items:flex-start; padding:12px; }
+  html.lp-phone .calendar-intro-copy span:not(.calendar-spark) { white-space:normal; line-height:1.6; }
+  html.lp-phone .calendar-legend { display:none; }
+  html.lp-phone .calendar-topbar .top-actions { flex-wrap:wrap; gap:6px; }
+  html.lp-phone .calendar-topbar .top-actions .btn { padding:8px 10px; font-size:11px; }
+  html.lp-phone .lp-cal-header { height:44px; grid-template-columns:32px repeat(7,minmax(0,1fr)); }
+  html.lp-phone .lp-cal-body { grid-template-columns:32px minmax(0,1fr); }
+  html.lp-phone .lp-cal-head { font-size:9px; }
+  html.lp-phone .lp-cal-head-date { font-size:7px; }
+  html.lp-phone .ev-block { border-radius:11px; padding:3px 0; }
+  html.lp-phone .ev-block .ev-title { font-size:10.5px; }
+  html.lp-phone .pomo-focus-overlay:not(:fullscreen) { width:min(100%, 480px); margin-inline:auto; }
+  html.lp-phone .pomo-focus-time { font-size:62px; }
+  html.lp-phone.lp-perf .bottom-nav, html.lp-phone.lp-perf .sheet-drawer { background:var(--bg2); }
+}

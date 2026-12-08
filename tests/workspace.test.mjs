@@ -81,6 +81,75 @@ try {
     } else assert.ok(calendar.viewWidth > width * .85, 'mobile uses available width');
     console.log(`✅ calendar event geometry at ${width}×${height}`);
   }
+  // Enable via the actual settings control, then exercise mobile navigation,
+  // calendar, persistence, backup, language and the return to desktop layout.
+  await page.setViewport({width:1440, height:900});
+  await page.evaluate(() => { showView('settings'); document.querySelector('#settingsPhoneLayout').click(); });
+  let phone = await page.evaluate(() => {
+    const app = document.querySelector('.app').getBoundingClientRect();
+    const nav = document.querySelector('.bottom-nav').getBoundingClientRect();
+    return {enabled:document.documentElement.classList.contains('lp-phone'), checked:document.querySelector('#settingsPhoneLayout').checked,
+      stored:localStorage.getItem('lifePlannerPhoneLayout_v1'), backup:buildBackupPayload().uiSettings.phoneLayout,
+      appWidth:app.width, appLeft:app.left, navWidth:nav.width, navLeft:nav.left,
+      more:getComputedStyle(document.querySelector('#bnavMoreBtn')).display};
+  });
+  assert.ok(phone.enabled && phone.checked && phone.stored === '1' && phone.backup === '1');
+  assert.ok(Math.abs(phone.appWidth-480)<1 && Math.abs(phone.appLeft-480)<1);
+  assert.ok(Math.abs(phone.navWidth-480)<1 && Math.abs(phone.navLeft-480)<1 && phone.more !== 'none');
+  await page.evaluate(() => document.querySelector('#bnavMoreBtn').click());
+  await page.waitForFunction(() => document.querySelector('#sheetDrawer').classList.contains('open'));
+  await new Promise(resolve => setTimeout(resolve,400));
+  const drawer = await page.evaluate(() => {
+    const r = document.querySelector('#sheetDrawer').getBoundingClientRect();
+    return {width:r.width, left:r.left, bottom:r.bottom,
+      overlay:getComputedStyle(document.querySelector('#sheetOverlay')).display};
+  });
+  assert.ok(Math.abs(drawer.width-480)<1 && Math.abs(drawer.left-480)<1 && Math.abs(drawer.bottom-900)<1 && drawer.overlay !== 'none');
+  await page.evaluate(() => document.querySelector('.sheet-nav-item[data-view="calendar"]').click());
+  const compactCalendar = await page.evaluate(() => ({
+    active:document.querySelector('#view-calendar').classList.contains('active'),
+    closed:!document.querySelector('#sheetDrawer').classList.contains('open'),
+    width:document.querySelector('.calendar-card').getBoundingClientRect().width,
+    dayWidth:document.querySelector('.lp-cal-day').getBoundingClientRect().width,
+    height:document.querySelector('.lp-cal-hour').getBoundingClientRect().height
+  }));
+  assert.ok(compactCalendar.active && compactCalendar.closed && compactCalendar.width < 480 && compactCalendar.dayWidth < 65);
+  assert.ok(Math.abs(compactCalendar.height-52)<0.1);
+  await page.reload({waitUntil:'load'});
+  phone = await page.evaluate(() => {
+    showView('settings');
+    return {enabled:document.documentElement.classList.contains('lp-phone'), checked:document.querySelector('#settingsPhoneLayout').checked};
+  });
+  assert.ok(phone.enabled && phone.checked, 'phone layout survives reload');
+  await Promise.all([page.waitForNavigation({waitUntil:'load'}), page.evaluate(() => lpSetLang('en'))]);
+  assert.ok((await page.$eval('#settingsPhoneLayout', el => el.parentElement.textContent)).includes('Enable phone layout'));
+  await Promise.all([page.waitForNavigation({waitUntil:'load'}), page.evaluate(() => lpSetLang('fa'))]);
+  await page.evaluate(() => { showView('settings'); document.querySelector('#settingsPhoneLayout').click(); });
+  assert.equal(await page.evaluate(() => document.documentElement.classList.contains('lp-phone')), false);
+  assert.equal(await page.evaluate(() => localStorage.getItem('lifePlannerPhoneLayout_v1')), '0');
+  assert.ok(await page.evaluate(() => document.querySelector('.app').getBoundingClientRect().width > 1000));
+  // Import a backup with the setting enabled, then one made before the setting existed.
+  await page.evaluate(() => {
+    const backup = buildBackupPayload(); backup.uiSettings.phoneLayout = '1';
+    const files = new DataTransfer(); files.items.add(new File([JSON.stringify(backup)], 'backup.json', {type:'application/json'}));
+    const input = document.querySelector('#importFile'); input.files = files.files; input.dispatchEvent(new Event('change'));
+  });
+  await page.waitForFunction(() => document.documentElement.classList.contains('lp-phone'));
+  assert.equal(await page.evaluate(() => document.querySelector('#settingsPhoneLayout').checked), true);
+  await page.evaluate(() => {
+    const backup = buildBackupPayload(); delete backup.uiSettings.phoneLayout; backup._oldTestMarker = true;
+    const files = new DataTransfer(); files.items.add(new File([JSON.stringify(backup)], 'old-backup.json', {type:'application/json'}));
+    const input = document.querySelector('#importFile'); input.files = files.files; input.dispatchEvent(new Event('change'));
+  });
+  // Missing settings in older backups must leave the current choice alone.
+  await page.waitForFunction(() => DB._oldTestMarker === true);
+  assert.equal(await page.evaluate(() => localStorage.getItem('lifePlannerPhoneLayout_v1')), '1');
+  await page.evaluate(() => document.querySelector('#settingsPhoneLayout').click());
+  await page.setViewport({width:390, height:844});
+  await page.evaluate(() => document.querySelector('#settingsPhoneLayout').click());
+  assert.ok(await page.evaluate(() => Math.abs(document.querySelector('.app').getBoundingClientRect().width - 390) < 1));
+  console.log('✅ phone layout: toggle, centered navigation and calendar, persistence, backup and translation');
+
   const sw = fs.readFileSync(path.join(root, 'sw.js'), 'utf8');
   assert.ok(sw.includes('./fonts/Vazirmatn-Variable.woff2') && sw.includes('css/workspace.css'));
   console.log('✅ font and workspace styles are in the offline shell');

@@ -12,7 +12,7 @@
 </p>
 
 <p align="center">
-  <img src="https://img.shields.io/badge/نسخه-24.16-00e5ff?style=for-the-badge&logoColor=white" alt="Version 24.16" />
+  <img src="https://img.shields.io/badge/نسخه-24.17-00e5ff?style=for-the-badge&logoColor=white" alt="Version 24.17" />
   <img src="https://img.shields.io/badge/نوع_برنامه-PWA_آفلاین-2ee6a6?style=for-the-badge" alt="PWA Offline" />
   <img src="https://img.shields.io/badge/وابستگی-صفر_(Pure_JS)-8b6bff?style=for-the-badge" alt="Zero Dependencies" />
   <img src="https://img.shields.io/badge/حریم_خصوصی-LocalFirst_(100%25)-ff5470?style=for-the-badge" alt="Privacy First" />
@@ -330,6 +330,12 @@ npm test
 ---
 
 ## 🆕 تاریخچه تغییرات نسخه‌های اخیر
+
+### ✨ نسخه 24.17 — نمای گوشی روی دسکتاپ
+
+- گزینهٔ «نمای گوشی» در تنظیمات، چیدمان موبایل و نوار پایین را در قاب وسط‌چین ۴۸۰ پیکسلی نمایش می‌دهد؛ روی گوشی عرض طبیعی حفظ می‌شود.
+- انتخاب در همین مرورگر ذخیره می‌شود، در پشتیبان هم قرار می‌گیرد و هر زمان می‌توان آن را خاموش کرد.
+- نسخه به `24.17` و کش به `const CACHE_NAME = 'life-planner-cache-v116';` تغییر کرد.
 
 ### ✨ نسخه 24.16 — چیدمان جمع‌وجور افقی
 

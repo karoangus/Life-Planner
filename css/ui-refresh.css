@@ -84,7 +84,7 @@ input,textarea,select{accent-color:var(--neon);}
   .sheet-overlay{display:none!important;}
   .sheet-drawer{
     inset:0 78px 0 auto; width:244px; max-height:none; border:0; border-left:1px solid var(--refresh-line);
-    border-radius:0; transform:none!important; transition:none; visibility:visible;
+    border-radius:0; transform:none; transition:none; visibility:visible;
     background:color-mix(in srgb,var(--bg2) 76%,transparent);
     -webkit-backdrop-filter:blur(18px) saturate(1.25); backdrop-filter:blur(18px) saturate(1.25);
     box-shadow:8px 0 32px rgba(0,0,0,.11);
