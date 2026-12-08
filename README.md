@@ -12,7 +12,7 @@
 </p>
 
 <p align="center">
-  <img src="https://img.shields.io/badge/نسخه-24.14-00e5ff?style=for-the-badge&logoColor=white" alt="Version 24.14" />
+  <img src="https://img.shields.io/badge/نسخه-24.15-00e5ff?style=for-the-badge&logoColor=white" alt="Version 24.15" />
   <img src="https://img.shields.io/badge/نوع_برنامه-PWA_آفلاین-2ee6a6?style=for-the-badge" alt="PWA Offline" />
   <img src="https://img.shields.io/badge/وابستگی-صفر_(Pure_JS)-8b6bff?style=for-the-badge" alt="Zero Dependencies" />
   <img src="https://img.shields.io/badge/حریم_خصوصی-LocalFirst_(100%25)-ff5470?style=for-the-badge" alt="Privacy First" />
@@ -330,6 +330,12 @@ npm test
 ---
 
 ## 🆕 تاریخچه تغییرات نسخه‌های اخیر
+
+### ✨ نسخه 24.15 — فونت و فضای کار لپ‌تاپ
+
+- فونت متغیر وزیرمتن به‌صورت محلی و با مجوز OFL عرضه و برای استفادهٔ آفلاین کش می‌شود.
+- عرض محتوا در نمایشگرهای بزرگ محدود شده و منوی لپ‌تاپ و چیدمان داشبورد با فضای موجود سازگارتر شده‌اند.
+- نسخه به `24.15` و کش به `const CACHE_NAME = 'life-planner-cache-v114';` تغییر کرد.
 
 ### ✨ نسخه 24.14 — کپی رویداد تقویم
 

@@ -20,8 +20,8 @@
    • a new worker takes over immediately (skipWaiting + claim).
    ============================================================ */
 
-const VERSION = '24.14';
-const CACHE_NAME = 'life-planner-cache-v113';
+const VERSION = '24.15';
+const CACHE_NAME = 'life-planner-cache-v114';
 const OFFLINE_URL = './index.html';
 
 self.addEventListener('message', e => {
@@ -42,6 +42,8 @@ const SHELL = [
   `./css/ui-refresh.css?v=${VERSION}`,
   `./css/offline.css?v=${VERSION}`,
   `./css/rewards.css?v=${VERSION}`,
+  `./css/workspace.css?v=${VERSION}`,
+  './fonts/Vazirmatn-Variable.woff2',
   `./offline.html`,
   `./js/core.js?v=${VERSION}`,
   `./js/enhancements.js?v=${VERSION}`,

@@ -1,0 +1,33 @@
+/* Self-hosted variable font: one small request, including all weights, offline too. */
+@font-face {
+  font-family: Vazirmatn;
+  src: url('../fonts/Vazirmatn-Variable.woff2') format('woff2');
+  font-style: normal;
+  font-weight: 100 900;
+  font-display: swap;
+}
+body, html[data-lang="en"] body { font-family: Vazirmatn, sans-serif; }
+button, input, textarea, select,
+input[type=text], input[type=date], input[type=time], input[type=number] { font-family: inherit; }
+.topbar h1, #view-dashboard .dash-hero h1 { letter-spacing: normal; }
+/* Keep the typeface consistent in counters and controls that used system fonts. */
+.num, .stat-card .val, .donut span, .quest-xp, .quest-countdown,
+.milestone-lv, .boss-countdown-val, .boss-deadline .num, .yvy-record-val,
+.jalali-day, .pomo-score, .pomo-stat-mini .n, .pomo-focus-time,
+.pomo-result-score { font-family: Vazirmatn, sans-serif; }
+
+/* Limit line lengths on large displays without constraining full-width overlays. */
+@media (min-width: 1080px) {
+  .main > .view { max-width: 1120px; }
+  .sheet-body { overscroll-behavior: contain; }
+  .bottom-nav { overflow-y: auto; scrollbar-width: thin; }
+}
+/* On typical laptops the original 322px navigation leaves too little room. */
+@media (min-width: 1080px) and (max-width: 1399px) {
+  .sheet-drawer { width: 208px; }
+  .main { margin-right: 286px; padding-inline: 24px; }
+  #view-dashboard .dash-grid { grid-template-columns: minmax(0, 1fr) !important; }
+  #view-dashboard .dash-tile-quest, #view-dashboard .dash-tile-tasks {
+    grid-column: 1 !important; grid-row: auto !important;
+  }
+}
