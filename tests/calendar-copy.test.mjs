@@ -30,6 +30,8 @@ try{
   await page.emulateMediaFeatures([{name:'prefers-reduced-motion',value:'reduce'}]);
   const cdp=await page.createCDPSession();
   await cdp.send('Network.setBypassServiceWorker',{bypass:true});
+  // Prevent the update worker from reloading the page while assertions run.
+  await page.evaluateOnNewDocument(() => { navigator.serviceWorker.register = () => Promise.reject(new Error('disabled in test')); });
   const errors=[]; page.on('pageerror',e=>errors.push(e.message));
   await page.goto(`http://127.0.0.1:${server.address().port}/`,{waitUntil:'load'});
   await page.evaluate(()=>{
