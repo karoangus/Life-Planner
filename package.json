@@ -1,10 +1,10 @@
 {
   "name": "life-planner",
-  "version": "24.17.0",
+  "version": "24.18.0",
   "private": true,
   "description": "برنامه‌ریز هوشمند زندگی — Smart Life Planner (PWA)",
   "scripts": {
-    "test": "node tests/app.test.mjs && node tests/rewards.test.mjs && node tests/calendar-bites.test.mjs && node tests/calendar-inactive.test.mjs && node tests/calendar-copy.test.mjs && node tests/workspace.test.mjs",
+    "test": "node tests/app.test.mjs && node tests/rewards.test.mjs && node tests/motivation.test.mjs && node tests/calendar-bites.test.mjs && node tests/calendar-inactive.test.mjs && node tests/calendar-copy.test.mjs && node tests/workspace.test.mjs",
     "test:calendar": "node tests/calendar-bites.test.mjs && node tests/calendar-inactive.test.mjs && node tests/calendar-copy.test.mjs"
   },
   "devDependencies": {

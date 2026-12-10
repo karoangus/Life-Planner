@@ -126,7 +126,7 @@ DB.events.forEach(e=>{ if(typeof e.reminder!=='boolean') e.reminder=false; /* v2
 if(!Array.isArray(DB.categories)) DB.categories=[];
 DB.categories.forEach(c=>{ if(!c.id) c.id=uid(); if(!c.color) c.color='#00e5ff'; if(typeof c.name!=='string') c.name=''; });
 // Defensive migration for data created by older/broken builds.
-if(!DB.motivation || typeof DB.motivation!=='object') DB.motivation = { mood:'energize' }; if(typeof DB.motivation.custom!=='string') DB.motivation.custom = '';
+if(!DB.motivation || typeof DB.motivation!=='object') DB.motivation = { mood:'energize', custom:'', decks:{} }; if(typeof DB.motivation.custom!=='string') DB.motivation.custom = ''; if(!DB.motivation.decks || typeof DB.motivation.decks!=='object' || Array.isArray(DB.motivation.decks)) DB.motivation.decks = {};
 if(!DB.stats || typeof DB.stats!=='object') DB.stats = { tasksCompleted:0, questsCompleted:0, bestStreak:0 };
 if(!DB.quest || typeof DB.quest!=='object') DB.quest = { current:null, nextAt:Date.now()+2*60*1000, waitStart:Date.now(), bags:{} };
 if(!DB.pomodoro || typeof DB.pomodoro!=='object') DB.pomodoro = { settings:{focusMin:25,breakMin:5,goalMinutes:0}, session:null, history:{}, pendingNext:null };
@@ -162,7 +162,7 @@ if(!DB.pomodoro){
 }
 if(!Array.isArray(DB.pomodoro.manualData)) DB.pomodoro.manualData = [];
 if(DB.pomodoro.pendingNext===undefined) DB.pomodoro.pendingNext = null;
-if(!DB.motivation) DB.motivation = { mood:'energize' }; if(typeof DB.motivation.custom!=='string') DB.motivation.custom = '';
+if(!DB.motivation) DB.motivation = { mood:'energize', custom:'', decks:{} }; if(typeof DB.motivation.custom!=='string') DB.motivation.custom = ''; if(!DB.motivation.decks || typeof DB.motivation.decks!=='object' || Array.isArray(DB.motivation.decks)) DB.motivation.decks = {};
 if(DB.xpWallet===undefined) DB.xpWallet = DB.stats.totalXPEarned||0;
 if(!DB.xpBoost) DB.xpBoost = { activeUntil:0 };
 if(DB.streakShields===undefined) DB.streakShields = 0;
@@ -1250,7 +1250,7 @@ function syncCityAudioToScene(){
   frame.addEventListener('pointerleave',()=>apply(.5,.5),{passive:true});
 })();
 
-/* ============ MOTIVATIONAL QUOTES ============ */
+/* ============ MOTIVATIONAL QUOTES (v24.18 no-repeat deck) ============ */
 const MOOD_META = {
   strict:{icon:'🔥', label:'سخت‌گیر'},
   energize:{icon:'⚡', label:'شارژکننده'},
@@ -1258,69 +1258,89 @@ const MOOD_META = {
   focus:{icon:'🎯', label:'تمرکزی'},
   supportive:{icon:'💪', label:'حمایتی'},
 };
-const MOTIVATION_QUOTES = {
-  strict:[
-    'هیچ‌کس قرار نیست بیاد زندگیت رو برات بسازه. خودت بلند شو و بسازش. ⚡',
-    'امروزت رو هدر نده و فردای خودت رو مجبور نکن حسرت امروز رو بخوره.',
-    'قرار نیست همیشه انگیزه داشته باشی؛ قرارِ تو اینه که حتی بدون انگیزه هم ادامه بدی. 🔥',
-    'به خودت ثابت کن وقتی گفتی «انجامش میدم»، واقعاً منظورت انجام دادنش بوده.',
-    'اگر امروز فقط یک کار مهم انجام بدی، بذار همون کاری باشه که بیشتر از همه ازش فرار کردی. 😈',
-    'شروع ناقص، از برنامه‌ریزی بی‌پایان بهتره. همین الان یک قدم بردار.',
-    'نذار چند دقیقه سخت، کل روزت رو تعریف کنه. برگرد به مسیر. ⚡',
-    'انضباط یعنی وقتی حوصله نداری هم به چیزی که برای خودت مهمه احترام بذاری.',
-    'کاری که امروز عقب می‌اندازی، فردا سبک‌تر نمی‌شه؛ فقط تبدیل به بار بیشتری می‌شه.',
-    'به جای اینکه منتظر نسخه بهتر خودت باشی، امروز مثل همون نسخه رفتار کن.'
-  ],
-  energize:[
-    'حوصله داشتن شرط شروع نیست؛ شروع کن، حوصله خودش میاد.',
-    'هر بار که بهانه‌ات رو شکست میدی، داری نسخه قوی‌تری از خودت می‌سازی. 💪',
-    'اون حس خوبی که بعد از تمام کردن کار میاد، ارزش چند دقیقه شروع سخت رو داره. برو.',
-    'وقته از حالت «باید انجامش بدم» بری به حالت «انجامش دادم».',
-    'بلند شو. برنامه‌ات منتظرته. هدفت منتظرته. نسخه بهتر خودت هم منتظرته. شروع کن. 🚀',
-    'فقط قدم اول رو بردار؛ لازم نیست کل مسیر رو همین الان ببینی.',
-    'امروز یک برد کوچک بساز. بردهای کوچک، روزهای بزرگ می‌سازن. 🏆',
-    'اگه شروعش سخته، فقط پنج دقیقه انجامش بده. پنج دقیقه هم حساب می‌شه.',
-    'تو لازم نیست سریع‌ترین باشی؛ فقط لازم نیست متوقف بشی.',
-    'یک ساعت خوب امروز، می‌تونه حس کل روزت رو عوض کنه. شروع کن.'
-  ],
-  calm:[
-    'امروز قرار نیست فوق‌العاده باشی؛ فقط قرار نیست تسلیم تنبلی بشی.',
-    'آینده‌ات با تصمیم‌های بزرگ ساخته نمی‌شه؛ با کارهای کوچیکی ساخته می‌شه که هر روز انجام میدی.',
-    'پنج دقیقه اول رو شروع کن. لازم نیست کل کوه رو امروز جابه‌جا کنی.',
-    'آروم جلو رفتن با عقب موندن فرق داره؛ تا وقتی جلو می‌ری، هنوز توی مسیری.',
-    'یک کار رو انتخاب کن، نفس بکش و فقط همون یکی رو انجام بده. 🌱',
-    'لازم نیست امروز همه‌چیز رو درست کنی؛ فقط یک چیز رو بهتر کن.',
-    'استراحت واقعی بخشی از مسیر پیشرفته، نه دشمنشه.'
-  ],
-  focus:[
-    'اون کاری که داری عقب می‌اندازی؟ دقیقاً همون کاریه که باید همین الان انجامش بدی.',
-    'گوشی رو بذار کنار. هدفت هنوز همونجاست که گذاشتیش. برو سراغش. 📱❌',
-    'یک ساعت تمرکز امروز می‌تونه از ده ساعت «فردا انجامش میدم» باارزش‌تر باشه.',
-    'اگر هدفت برات مهمه، امروز حداقل یک قدم براش بردار. حتی یک قدم. 🎯',
-    'حواست رو از نتیجه بردار و بذار روی همین ده دقیقه‌ای که جلوت قرار داره.',
-    'هر بار که حواست رو برمی‌گردونی، داری عضله تمرکزت رو قوی‌تر می‌کنی.',
-    'یک کار، یک بازه زمانی، بدون حواس‌پرتی. همین فرمول ساده رو اجرا کن. 🎯',
-    'شروع کن و اجازه بده تمرکزت بعد از چند دقیقه خودش شکل بگیره.'
-  ],
-  supportive:[
-    'اگر فقط وقتی حال داشتی کار کنی، نصف رؤیاهات هیچ‌وقت ساخته نمی‌شن.',
-    'تو برای کامل بودن شروع نکردی؛ برای بهتر شدن شروع کردی. پس ادامه بده.',
-    'تو دنبال یک روز بی‌نقص نیستی؛ دنبال روزیه که شبش بگی «امروز واقعاً تلاش کردم.» 🌙',
-    'اگر امروز سخت بود، معنیش این نیست که شکست خوردی؛ معنیش اینه که امروز سخت بود.',
-    'یک قدم کوچک هم هنوز یک قدم به جلوئه. خودت رو با سرعت بقیه نسنج.',
-    'روزهای ضعیف هم جزئی از مسیرن؛ مهم اینه که دوباره برگردی.',
-    'با خودت مثل کسی رفتار کن که واقعاً می‌خواد رشدت رو ببینه: صادق، صبور و پیگیر. 💎',
-    'لازم نیست امروز همه‌چیز عالی پیش بره تا ارزش تلاش کردنت حفظ بشه.'
-  ],
-};
-function pickDailyQuote(mood){
-  const arr = MOTIVATION_QUOTES[mood] || MOTIVATION_QUOTES.energize;
-  const seed = todayISO()+mood;
-  let hash = 0;
-  for(let i=0;i<seed.length;i++){ hash = seed.charCodeAt(i) + ((hash<<5)-hash); }
-  return arr[Math.abs(hash) % arr.length];
+function ensureMotivationStore(){
+  if(window.lpMotivation && typeof window.lpMotivation.ensureStore === 'function'){
+    DB.motivation = window.lpMotivation.ensureStore(DB.motivation);
+    return DB.motivation;
+  }
+  if(!DB.motivation || typeof DB.motivation!=='object') DB.motivation = { mood:'energize', custom:'', decks:{} };
+  if(typeof DB.motivation.custom!=='string') DB.motivation.custom = '';
+  if(!DB.motivation.decks || typeof DB.motivation.decks!=='object' || Array.isArray(DB.motivation.decks)) DB.motivation.decks = {};
+  return DB.motivation;
 }
-function renderMotivation(){ if(!DB.motivation || typeof DB.motivation!=='object') DB.motivation={mood:'energize',custom:''}; if(typeof DB.motivation.custom!=='string') DB.motivation.custom=''; const mood=DB.motivation.mood||'energize'; const meta=MOOD_META[mood]||MOOD_META.energize; const q=document.getElementById('motivationText'); if(!q)return; q.textContent=DB.motivation.custom.trim()||pickDailyQuote(mood); document.getElementById('motivationMoodLabel').textContent=DB.motivation.custom.trim()?'💬 سفارشی':`${meta.icon} ${meta.label}`; }
+function pickDailyQuoteState(mood){
+  ensureMotivationStore();
+  if(window.lpMotivation && typeof window.lpMotivation.getQuoteForDay === 'function'){
+    const res = window.lpMotivation.getQuoteForDay(DB.motivation, mood, todayISO());
+    if(res.mutated) persist();
+    return res;
+  }
+  const pool = (typeof MOTIVATION_QUOTES !== 'undefined' && (MOTIVATION_QUOTES[mood] || MOTIVATION_QUOTES.energize)) || [''];
+  return { mood: mood||'energize', text: pool[0]||'', index: 0, position: 1, total: pool.length||1, cycle: 1, mutated: false };
+}
+function pickDailyQuote(mood){
+  return pickDailyQuoteState(mood).text;
+}
+function animateMotivationSwap(){
+  if(document.documentElement.classList.contains('lp-perf')) return;
+  const q = document.getElementById('motivationText');
+  if(!q) return;
+  q.classList.remove('quote-swap');
+  void q.offsetWidth;
+  q.classList.add('quote-swap');
+}
+function renderMotivation(opts){
+  ensureMotivationStore();
+  const mood = MOOD_META[DB.motivation.mood] ? DB.motivation.mood : 'energize';
+  const meta = MOOD_META[mood] || MOOD_META.energize;
+  const q = document.getElementById('motivationText');
+  if(!q) return;
+  const custom = DB.motivation.custom.trim();
+  const card = document.getElementById('motivationCard');
+  const iconEl = document.getElementById('motivationIcon');
+  const labelEl = document.getElementById('motivationMoodLabel');
+  const counterEl = document.getElementById('motivationCounter');
+  const nextBtn = document.getElementById('motivationNextBtn');
+  if(custom){
+    q.textContent = custom;
+    if(labelEl) labelEl.textContent = '💬 سفارشی';
+    if(iconEl) iconEl.textContent = '💬';
+    if(card) card.dataset.mood = 'custom';
+    if(counterEl) counterEl.style.display = 'none';
+    if(nextBtn) nextBtn.style.display = 'none';
+  } else {
+    const state = pickDailyQuoteState(mood);
+    q.textContent = state.text;
+    if(labelEl) labelEl.textContent = `${meta.icon} ${meta.label}`;
+    if(iconEl) iconEl.textContent = meta.icon;
+    if(card) card.dataset.mood = mood;
+    if(counterEl){
+      const isEn = document.documentElement.getAttribute('data-lang') === 'en';
+      counterEl.textContent = isEn
+        ? `${state.position} / ${state.total}`
+        : `${toFaDigits(String(state.position))} / ${toFaDigits(String(state.total))}`;
+      counterEl.style.display = '';
+    }
+    if(nextBtn) nextBtn.style.display = '';
+  }
+  if(opts && opts.animate) animateMotivationSwap();
+}
+function nextMotivationQuote(){
+  ensureMotivationStore();
+  if(DB.motivation.custom.trim()) return;
+  const mood = MOOD_META[DB.motivation.mood] ? DB.motivation.mood : 'energize';
+  if(window.lpMotivation && typeof window.lpMotivation.nextQuote === 'function'){
+    window.lpMotivation.nextQuote(DB.motivation, mood, todayISO());
+    persist();
+  }
+  renderMotivation({ animate: true });
+  const btn = document.getElementById('motivationNextBtn');
+  if(btn && !document.documentElement.classList.contains('lp-perf')){
+    btn.classList.remove('spinning');
+    void btn.offsetWidth;
+    btn.classList.add('spinning');
+  }
+}
 function toggleMoodPicker(){
   const el = document.getElementById('moodPicker');
   const isHidden = !el.style.display || el.style.display==='none';
@@ -1332,9 +1352,12 @@ function toggleMoodPicker(){
   }
 }
 function setMoodPref(mood){
+  ensureMotivationStore();
+  if(!MOOD_META[mood]) return;
   DB.motivation.mood = mood;
+  if(DB.motivation.custom.trim()) DB.motivation.custom = '';
   save();
-  renderMotivation();
+  renderMotivation({ animate: true });
   const el = document.getElementById('moodPicker');
   if(el) el.style.display = 'none';
   toast('✅ حال‌وهوای پیام انگیزشی عوض شد');
@@ -6519,7 +6542,9 @@ document.getElementById('importFile').onchange = (e)=>{
       if(!DB.perfectDayHistory) DB.perfectDayHistory = {};
       if(!DB.pomodoro){ DB.pomodoro = { settings:{focusMin:25, breakMin:5, goalMinutes:0}, session:null, history:{}, pendingNext:null }; }
       if(DB.pomodoro.pendingNext===undefined) DB.pomodoro.pendingNext = null;
-      if(!DB.motivation) DB.motivation = { mood:'energize' };
+      if(!DB.motivation || typeof DB.motivation!=='object') DB.motivation = { mood:'energize', custom:'', decks:{} };
+      if(typeof DB.motivation.custom!=='string') DB.motivation.custom = '';
+      if(!DB.motivation.decks || typeof DB.motivation.decks!=='object' || Array.isArray(DB.motivation.decks)) DB.motivation.decks = {};
       if(DB.xpWallet===undefined) DB.xpWallet = DB.stats.totalXPEarned||0;
       if(!DB.xpBoost) DB.xpBoost = { activeUntil:0 };
       if(DB.streakShields===undefined) DB.streakShields = 0;
@@ -6671,7 +6696,7 @@ applyCrisisTheme(DB.crisis.active);
 checkCriticalCrisis();
 
 /* ============ APP UPDATE CHECK ============ */
-const LP_APP_VERSION='24.17';
+const LP_APP_VERSION='24.18';
 let lpUpdateShown=false;
 function showLifePlannerUpdate(v){
   if(lpUpdateShown)return;
