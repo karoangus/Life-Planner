@@ -35,8 +35,9 @@ function applyLPFontScale(){
 }
 
 function ensureV64Data(){
-  if(!DB.motivation || typeof DB.motivation!=='object') DB.motivation={mood:'energize'};
+  if(!DB.motivation || typeof DB.motivation!=='object') DB.motivation={mood:'energize',custom:'',decks:{}};
   if(typeof DB.motivation.custom!=='string') DB.motivation.custom='';
+  if(!DB.motivation.decks || typeof DB.motivation.decks!=='object' || Array.isArray(DB.motivation.decks)) DB.motivation.decks={};
   if(!Array.isArray(DB.pomodoro?.manualData)){
     if(!DB.pomodoro || typeof DB.pomodoro!=='object') DB.pomodoro={settings:{focusMin:25,breakMin:5,goalMinutes:0},session:null,history:{},pendingNext:null};
     DB.pomodoro.manualData=[];

@@ -12,7 +12,7 @@
 </p>
 
 <p align="center">
-  <img src="https://img.shields.io/badge/نسخه-24.17-00e5ff?style=for-the-badge&logoColor=white" alt="Version 24.17" />
+  <img src="https://img.shields.io/badge/نسخه-24.18-00e5ff?style=for-the-badge&logoColor=white" alt="Version 24.18" />
   <img src="https://img.shields.io/badge/نوع_برنامه-PWA_آفلاین-2ee6a6?style=for-the-badge" alt="PWA Offline" />
   <img src="https://img.shields.io/badge/وابستگی-صفر_(Pure_JS)-8b6bff?style=for-the-badge" alt="Zero Dependencies" />
   <img src="https://img.shields.io/badge/حریم_خصوصی-LocalFirst_(100%25)-ff5470?style=for-the-badge" alt="Privacy First" />
@@ -330,6 +330,13 @@ npm test
 ---
 
 ## 🆕 تاریخچه تغییرات نسخه‌های اخیر
+
+### ✨ نسخه 24.18 — ۵۰۰ جمله‌ی انگیزشی تازه با سیستم ضدتکرار
+
+- همه‌ی جمله‌های قدیمی داشبورد حذف و با ۵۰۰ جمله‌ی کاملاً تازه و اختصاصی (دقیقاً ۱۰۰ جمله برای هر یک از ۵ حال‌وهوای سخت‌گیر، شارژکننده، آرام، تمرکزی و حمایتی) جایگزین شدند؛ لحن هر بخش دقیقاً متناسب با همان حال‌وهوا و بخش «سخت‌گیر» کوبنده و فوری طراحی شده است.
+- سیستم عرشه‌ی بُرخورده‌ی بدون تکرار (Shuffled Deck) برای هر حال‌وهوا به‌طور مستقل ذخیره می‌شود؛ تا تمام ۱۰۰ جمله دیده نشوند هیچ جمله‌ای تکرار نمی‌شود و در شروع دور بعد نیز ۲۰ جمله‌ی اخیر از ابتدای دور جدید دور نگه داشته می‌شوند.
+- کارت انگیزشی داشبورد رنگ، آیکون متناسب با حال‌وهوا، شمارنده‌ی پیشرفت (`۱ / ۱۰۰`) و دکمه‌ی تغییر فوری به جمله‌ی بعدی (`↻`) دریافت کرد.
+- نسخه به `24.18` و کش به `const CACHE_NAME = 'life-planner-cache-v117';` تغییر کرد.
 
 ### ✨ نسخه 24.17 — نمای گوشی روی دسکتاپ
 

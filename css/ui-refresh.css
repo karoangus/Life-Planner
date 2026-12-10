@@ -213,3 +213,101 @@ html.lp-perf *,html.lp-perf *::before,html.lp-perf *::after{scroll-behavior:auto
 .daily-checklist-details-head h2{min-width:0;overflow-wrap:anywhere;}
 .daily-checklist-body:hover .daily-checklist-title{color:var(--neon);}
 .daily-checklist-row:focus-within{border-color:color-mix(in srgb,var(--neon) 38%,var(--refresh-line));}
+
+/* v24.18 — mood-aware motivation card, 100-quote progress pill & instant next control */
+#view-dashboard #motivationCard{
+  --mot-accent: var(--neon);
+  border-color: color-mix(in srgb, var(--mot-accent) 26%, var(--refresh-line));
+  background: linear-gradient(125deg, color-mix(in srgb, var(--mot-accent) 9%, var(--refresh-glass)), var(--refresh-glass) 62%);
+  transition: border-color .22s ease, background .22s ease;
+}
+#view-dashboard #motivationCard[data-mood="strict"]{ --mot-accent: #ff5247; }
+#view-dashboard #motivationCard[data-mood="energize"]{ --mot-accent: #ffb830; }
+#view-dashboard #motivationCard[data-mood="calm"]{ --mot-accent: #2ee6a6; }
+#view-dashboard #motivationCard[data-mood="focus"]{ --mot-accent: #5b8cff; }
+#view-dashboard #motivationCard[data-mood="supportive"]{ --mot-accent: #d084ff; }
+#view-dashboard #motivationCard[data-mood="custom"]{ --mot-accent: var(--neon); }
+
+#view-dashboard #motivationCard .motivation-ic{
+  background: color-mix(in srgb, var(--mot-accent) 16%, transparent);
+  border: 1px solid color-mix(in srgb, var(--mot-accent) 28%, transparent);
+  transition: background-color .2s ease, border-color .2s ease;
+}
+#view-dashboard #motivationCard[data-mood="strict"] .motivation-text{
+  font-weight: 800;
+}
+#view-dashboard .motivation-meta-row{
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-top: 6px;
+}
+#view-dashboard .motivation-meta-row .motivation-mood-toggle{
+  margin-top: 0;
+  display: inline-flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 5px;
+  min-width: 0;
+}
+.motivation-counter{
+  display: inline-flex;
+  align-items: center;
+  padding: 1px 7px;
+  border-radius: 999px;
+  font-size: 10px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  color: color-mix(in srgb, var(--mot-accent, var(--neon)) 82%, var(--txt));
+  background: color-mix(in srgb, var(--mot-accent, var(--neon)) 13%, transparent);
+  border: 1px solid color-mix(in srgb, var(--mot-accent, var(--neon)) 24%, transparent);
+}
+html[data-theme="light"] .motivation-counter{
+  color: color-mix(in srgb, var(--mot-accent, var(--neon)) 52%, var(--txt));
+  background: color-mix(in srgb, var(--mot-accent, var(--neon)) 16%, transparent);
+  border-color: color-mix(in srgb, var(--mot-accent, var(--neon)) 32%, transparent);
+}
+.motivation-next-btn{
+  width: 28px;
+  height: 28px;
+  flex-shrink: 0;
+  border-radius: 999px;
+  border: 1px solid color-mix(in srgb, var(--mot-accent, var(--neon)) 28%, var(--refresh-line));
+  background: color-mix(in srgb, var(--mot-accent, var(--neon)) 10%, var(--refresh-soft));
+  color: var(--txt-dim);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 14px;
+  line-height: 1;
+  cursor: pointer;
+  padding: 0;
+  transition: color .18s ease, border-color .18s ease, background-color .18s ease, transform .18s ease;
+}
+.motivation-next-btn:hover{
+  color: var(--txt);
+  border-color: color-mix(in srgb, var(--mot-accent, var(--neon)) 55%, transparent);
+  background: color-mix(in srgb, var(--mot-accent, var(--neon)) 18%, transparent);
+}
+.motivation-next-btn:active{ transform: scale(.92); }
+.motivation-next-btn.spinning{ animation: lpMotSpin .34s cubic-bezier(.22,.9,.32,1); }
+#motivationText.quote-swap{ animation: lpMotSwap .24s ease-out; }
+
+@keyframes lpMotSwap{
+  from{ opacity: .25; transform: translateY(4px); }
+  to{ opacity: 1; transform: translateY(0); }
+}
+@keyframes lpMotSpin{
+  from{ transform: rotate(0deg); }
+  to{ transform: rotate(360deg); }
+}
+html.lp-perf #view-dashboard #motivationCard,
+html.lp-perf #view-dashboard #motivationCard .motivation-ic,
+html.lp-perf .motivation-next-btn{ transition: none; }
+html.lp-perf #motivationText.quote-swap,
+html.lp-perf .motivation-next-btn.spinning{ animation: none; }
+@media (prefers-reduced-motion: reduce){
+  #motivationText.quote-swap,
+  .motivation-next-btn.spinning{ animation: none; }
+}
