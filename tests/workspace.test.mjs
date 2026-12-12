@@ -26,6 +26,8 @@ try {
     args:[...chromium.args, '--no-sandbox', '--disable-gpu'],
     env:{...process.env, LD_LIBRARY_PATH:`${path.join(libDir, 'lib')}:${process.env.LD_LIBRARY_PATH || ''}`}});
   const page = await browser.newPage();
+  const errors = [];
+  page.on('pageerror', e => errors.push(e.message));
   const cdp = await page.createCDPSession();
   await cdp.send('Network.setBypassServiceWorker', {bypass:true});
   await page.setViewport({width:390, height:800});
@@ -52,6 +54,58 @@ try {
     if (width === 1280) assert.equal(layout.columns, 1, 'laptop dashboard fits in one column');
     console.log(`✅ responsive workspace at ${width}px`);
   }
+  // Use real mouse events: the drawer must not cover its own toggle, reflow
+  // the current view, or steal clicks when parked beyond the right edge.
+  const dragMouse = async (x,y,dx,dy,button='left',steps=4) => {
+    await page.mouse.move(x,y);
+    await page.mouse.down({button});
+    await page.mouse.move(x+dx,y+dy,{steps});
+    await page.mouse.up({button});
+  };
+  const bounds = selector => page.$eval(selector, el => {
+    const {x,y,width,height} = el.getBoundingClientRect();
+    return {x,y,width,height};
+  });
+  const waitForDrawer = open => page.waitForFunction(open => {
+    const drawer = document.querySelector('#sheetDrawer');
+    const rect = drawer.getBoundingClientRect();
+    const rail = document.querySelector('#bottomNav').getBoundingClientRect();
+    return document.querySelector('#bnavMoreBtn').getAttribute('aria-expanded') === String(open)
+      && document.querySelector('.main').inert === open && drawer.inert !== open
+      && (open ? Math.abs(rect.right-rail.left)<0.5 : rect.left>=innerWidth-0.5);
+  }, {timeout:3000}, open);
+  await page.setViewport({width:1280,height:760});
+  await waitForDrawer(false);
+  const before = await bounds('#view-dashboard');
+  await page.click('#bnavMoreBtn');
+  await waitForDrawer(true);
+  const after = await bounds('#view-dashboard');
+  assert.ok(before.x===after.x && before.width===after.width, 'menu overlays instead of resizing the workspace');
+  assert.ok(await page.evaluate(() => {
+    const style = getComputedStyle(document.querySelector('#sheetDrawer'));
+    const links = [...document.querySelectorAll('#moreViewList button')].filter(b => b.offsetWidth);
+    return style.transitionProperty === 'transform' && parseFloat(style.transitionDuration)>0
+      && [...document.querySelectorAll('.main > .view')].every(v => links.some(b => 'view-'+b.dataset.view===v.id));
+  }), 'every desktop section is available in the sliding menu');
+  const menuLink = await bounds('.sheet-nav-item[data-view="calendar"]');
+  await dragMouse(menuLink.x+40,menuLink.y+20,0,-110);
+  assert.ok(await page.evaluate(() => document.querySelector('.sheet-body').scrollTop>100
+    && document.querySelector('#view-dashboard').classList.contains('active') && scrollY===0), 'dragging scrolls the menu, not the page');
+  await page.click('#bnavMoreBtn');
+  await waitForDrawer(false);
+  await page.click('#bnavMoreBtn');
+  await waitForDrawer(true);
+  await page.focus('.sheet-nav-item[data-view="calendar"]');
+  await page.keyboard.press('Escape');
+  await waitForDrawer(false);
+  assert.equal(await page.evaluate(() => document.activeElement.id), 'bnavMoreBtn');
+  await page.click('#bnavMoreBtn');
+  await waitForDrawer(true);
+  await page.click('.sheet-nav-item[data-view="calendar"]');
+  await waitForDrawer(false);
+  assert.equal(await page.$eval('.view.active', v => v.id), 'view-calendar');
+  console.log('✅ desktop menu: right-side toggle, scroll, Escape and navigation without reflow');
+
   // Real event geometry at landscape widths: the grid must not grow with the
   // monitor, while the 52px/hour interaction coordinate system stays intact.
   await page.evaluate(() => {
@@ -81,6 +135,24 @@ try {
     } else assert.ok(calendar.viewWidth > width * .85, 'mobile uses available width');
     console.log(`✅ calendar event geometry at ${width}×${height}`);
   }
+  // Empty hours can either scroll or open the editor. A button owns its
+  // gesture, whereas moving empty space works with either mouse button.
+  await page.setViewport({width:1440, height:900});
+  await page.evaluate(() => window.scrollTo(0,0));
+  const slot = await bounds('.lp-cal-day[data-day="3"] .lp-cal-slot[data-grid-hour="12"]');
+  const slotX=slot.x+slot.width/2, slotY=slot.y+slot.height/2;
+  await dragMouse(slotX,slotY,0,-160);
+  assert.equal(await page.evaluate(() => scrollY), 160);
+  await dragMouse(slotX,slotY-160,0,160,'right');
+  assert.equal(await page.evaluate(() => scrollY), 0);
+  const control = await bounds('#view-calendar .guide-open-btn');
+  await dragMouse(control.x+10,control.y+10,0,-55);
+  assert.ok(await page.evaluate(() => scrollY===0 && !document.querySelector('.modal-bg.open, .lp-panning')));
+  await page.mouse.click(slotX,slotY);
+  assert.equal(await page.$eval('.modal-bg.open', el => el.id), 'eventModalBg');
+  await page.evaluate(() => closeModal('eventModalBg'));
+  console.log('✅ left and right grab-to-scroll keep ordinary clicks and controls intact');
+
   // Enable via the actual settings control, then exercise mobile navigation,
   // calendar, persistence, backup, language and the return to desktop layout.
   await page.setViewport({width:1440, height:900});
@@ -149,6 +221,138 @@ try {
   await page.evaluate(() => document.querySelector('#settingsPhoneLayout').click());
   assert.ok(await page.evaluate(() => Math.abs(document.querySelector('.app').getBoundingClientRect().width - 390) < 1));
   console.log('✅ phone layout: toggle, centered navigation and calendar, persistence, backup and translation');
+
+  // Exercise the actual zoomed grid, not synthetic CSS pixel coordinates.
+  // An off-grid minute must also survive a hold and a purely sideways drag.
+  await page.setViewport({width:1440,height:900});
+  await page.evaluate(() => setSettingsPhoneLayout(false));
+  const event = '#weekGrid [data-event-id="zoom"]';
+  const times = () => page.evaluate(() => DB.events.map(e => [e.days[0],e.startMin,e.endMin]));
+  for (const [lang,ui,font] of [['fa','small','large'], ['fa','medium','xlarge'],
+    ['fa','large','small'], ['fa','xlarge','xlarge'], ['en','xlarge','medium']]) {
+    if (lang === 'en') {
+      await Promise.all([page.waitForNavigation({waitUntil:'load'}), page.evaluate(() => lpSetLang('en'))]);
+    }
+    await page.evaluate(() => showView('settings'));
+    await page.select('#settingsFontSize',font);
+    await page.select('#settingsUIScale',ui);
+    await page.evaluate(async () => {
+      DB.events = [{id:'zoom',title:'درس',days:[3],startMin:905,endMin:965,active:true}];
+      showView('calendar'); renderCalendar();
+      await Promise.all(document.querySelector('#view-calendar').getAnimations().map(a => a.finished));
+      document.querySelector('#weekGrid .ev-block').scrollIntoView({block:'center'});
+    });
+    const hour = (await bounds('.lp-cal-hour')).height;
+    assert.ok(Math.abs(hour-52*({small:.9,medium:1,large:1.1,xlarge:1.2})[ui])<.1);
+    const src = await bounds(event);
+    const x = src.x+src.width*.25, y = src.y+src.height/2;
+    await page.mouse.move(x,y); await page.mouse.down();
+    await page.waitForSelector('.lp-drag-clone:not(.lp-drag-landing)', {timeout:2000});
+    const clone = await bounds('.lp-drag-clone:not(.lp-drag-landing)');
+    for (const key in src) assert.ok(Math.abs(src[key]-clone[key])<.5, `lifted ${key} at ${ui}`);
+    assert.deepEqual(await page.$eval('.ev-ghost', g => [+g.dataset.day,+g.dataset.min]),[3,905]);
+    await page.mouse.up();
+    assert.deepEqual(await times(),[[3,905,965]],'holding still does not edit the event');
+    assert.equal(await page.$('.modal-bg.open, .ev-ghost'), null);
+
+    // Deliver several moves and a release in a single frame. The final
+    // horizontal move, not the last painted frame, must take effect.
+    await page.evaluate((x,y) => {
+      const emit=(target,type,clientX)=>target.dispatchEvent(new PointerEvent(type,
+        {bubbles:true,pointerType:'mouse',clientX,clientY:y,button:0}));
+      emit(document.querySelector('#weekGrid .ev-block'),'pointerdown',x);
+      for (const day of [2,1,0]) {
+        const r=document.querySelector(`.lp-cal-day[data-day="${day}"]`).getBoundingClientRect();
+        emit(document,'pointermove',r.left+r.width/2);
+      }
+      emit(document,'pointerup',document.querySelector('.lp-cal-day').getBoundingClientRect().left+10);
+    },x,y);
+    assert.deepEqual(await times(),[[0,905,965]]);
+    await page.waitForSelector('.lp-cal-day[data-day="0"] [data-event-id="zoom"]', {timeout:2000});
+    const moved = await bounds(event);
+    // One large diagonal move tests anchoring to pointerdown, not the first
+    // pointermove. 15:05 + 150 min snaps to 17:30 on the quarter-hour grid.
+    await dragMouse(moved.x+moved.width*.25, y, src.x-moved.x, 2.5*hour,'left',1);
+    assert.deepEqual(await times(),[[3,1050,1110]]);
+    await page.waitForSelector('.lp-cal-day[data-day="3"] [data-event-id="zoom"]', {timeout:2000});
+    const edge = await bounds(event+' .ev-resize-handle-bottom');
+    await dragMouse(edge.x+edge.width/2,edge.y+edge.height/2,0,2*hour);
+    assert.deepEqual(await times(),[[3,1050,1230]]);
+    const resized = await bounds(event);
+    assert.ok(Math.abs(resized.height-(src.height+2*hour))<.5, 'three-hour preview and saved size agree');
+    assert.equal(await page.$('.lp-panning, .ev-ghost, .ev-resize-guide, .modal-bg.open'), null);
+    console.log(`✅ ${lang} calendar hold, quick drop, move and resize: ${ui} UI / ${font} text`);
+  }
+
+  // Quests spend only the shop wallet. Both the deadline and the denominator
+  // of the progress bar must survive a reload without restarting the timer.
+  const initial = await page.evaluate(() => {
+    showView('dashboard');
+    const now = Date.now();
+    DB.xpWallet=4; DB.xp=40; DB.level=2;
+    DB.quest.current={...QUEST_POOL.easy[0],tier:'easy',xp:5,startedAt:now-360000,expiresAt:now+240000,durationMs:600000};
+    renderQuestBox();
+    return DB.quest.current;
+  });
+  const quest = () => page.evaluate(() => {
+    const q=DB.quest.current;
+    return [DB.xpWallet,DB.xp,DB.level,q.startedAt,q.expiresAt,q.durationMs];
+  });
+  await page.waitForFunction(() => document.querySelector('.quest-extend-btn')?.textContent.includes('Add 5 min for 2 XP'));
+  await page.click('.quest-extend-btn');
+  assert.deepEqual(await quest(),[2,40,2,initial.startedAt,initial.expiresAt+300000,900000]);
+  await page.waitForFunction(() => document.querySelector('#questWallet').textContent==='Balance: 2 XP', {timeout:2000});
+  const pct=await page.$eval('.quest-active-fill', el=>parseFloat(el.style.width));
+  assert.ok(pct>58 && pct<=60, `time left after extension: ${pct}%`);
+  await page.click('.quest-extend-btn');
+  const spent=[0,40,2,initial.startedAt,initial.expiresAt+600000,1200000];
+  await page.reload({waitUntil:'load'});
+  assert.deepEqual(await quest(),spent);
+  assert.ok(await page.$eval('.quest-extend-btn', btn=>btn.disabled));
+  await page.evaluate(() => extendQuestTime());
+  assert.deepEqual(await quest(),spent,'insufficient funds cannot extend a quest');
+  const guards = await page.evaluate(() => {
+    DB.xpWallet=8;
+    const q=DB.quest.current, deadline=q.expiresAt;
+    DB.quest.leave=true; extendQuestTime(); DB.quest.leave=false;
+    q.startedAt=null; extendQuestTime();
+    const untouched=DB.xpWallet===8 && q.expiresAt===deadline;
+    q.startedAt=Date.now()-q.durationMs; q.expiresAt=Date.now()-1;
+    extendQuestTime(); extendQuestTime();
+    renderQuestBox();
+    return {untouched,wallet:DB.xpWallet,expired:DB.quest.current===null,
+      penalty:DB.xp===40-questSkipPenalty(q.xp),hidden:!document.querySelector('.quest-extend-btn')};
+  });
+  assert.deepEqual(guards,{untouched:true,wallet:8,expired:true,penalty:true,hidden:true});
+  console.log('✅ repeatable quest extensions, wallet guard, progress, expiry and persistence');
+
+  // A real touchscreen keeps the bottom sheet and the long-press gesture.
+  await page.setViewport({width:390,height:844,deviceScaleFactor:2,isMobile:true,hasTouch:true});
+  const waitForSheetDown = () => page.waitForFunction(() =>
+    document.querySelector('#sheetDrawer').getBoundingClientRect().top >= innerHeight-1, {timeout:3000});
+  await waitForSheetDown();
+  await page.tap('#bnavMoreBtn');
+  await page.waitForFunction(() => document.querySelector('#sheetDrawer.open')?.getBoundingClientRect().bottom <= innerHeight+1, {timeout:3000});
+  assert.equal(await page.$eval('.sheet-nav-item.pinned', btn=>btn.offsetWidth),0);
+  await page.tap('.sheet-nav-item[data-view="calendar"]');
+  await waitForSheetDown();
+  await page.evaluate(() => {
+    setSettingsUIScale('xlarge');
+    DB.events=[{id:'zoom',title:'Study',days:[3],startMin:900,endMin:960}];
+    renderCalendar();
+    document.querySelector('#weekGrid .ev-block').scrollIntoView({block:'center'});
+  });
+  const touch = await bounds(event);
+  const target = await bounds('.lp-cal-day[data-day="5"]');
+  const row = await bounds('.lp-cal-hour');
+  await page.touchscreen.touchStart(touch.x+touch.width/2,touch.y+touch.height/2);
+  await page.waitForSelector('.lp-drag-clone',{timeout:2000});
+  assert.deepEqual(await page.$eval('.ev-ghost', g => [+g.dataset.day,+g.dataset.min]),[3,900]);
+  await page.touchscreen.touchMove(target.x+target.width/2,touch.y+touch.height/2+row.height);
+  await page.touchscreen.touchEnd();
+  assert.deepEqual(await times(),[[5,960,1020]]);
+  console.log('✅ mobile bottom sheet and zoomed touch drag');
+  assert.deepEqual(errors,[], 'no browser errors');
 
   const sw = fs.readFileSync(path.join(root, 'sw.js'), 'utf8');
   assert.ok(sw.includes('./fonts/Vazirmatn-Variable.woff2') && sw.includes('css/workspace.css'));

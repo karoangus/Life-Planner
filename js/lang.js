@@ -61,7 +61,7 @@
     "سلام و جمله‌ی امروز": "Greeting and today's line",
     "تاریخ امروز و یک جمله‌ی انگیزشی؛ با «تغییر حال‌وهوا» فقط لحن جمله عوض می‌شود.": "Today's date and one motivational line; “change mood” only changes the tone of that line.",
     "مأموریت روزانه": "Daily quest",
-    "یک کار کوچک با جایزه‌ی XP: «انجامش دادم» جایزه می‌دهد و «ردش کن» کمی XP کم می‌کند. با تیک «مرخصی» هیچ مأموریتی نمی‌آید.": "One small task with an XP reward: “I did it” pays out, “Skip it” costs a little XP. Tick “Time off” and no quest arrives at all.",
+    "«انجامش دادم» جایزه می‌دهد و «ردش کن» کمی XP کم می‌کند. قبل از پایان مهلت، هر بار با ۲ XP از کیف پولت ۵ دقیقه وقت بیشتر بگیر. با تیک «مرخصی» هیچ مأموریتی نمی‌آید.": "“I did it” earns XP and “Skip it” costs a little XP. Before time runs out, you can add 5 minutes for 2 XP from your wallet each time. Tick “Time off” to pause quests.",
     "برنامه‌ی امروز": "Today's plan",
     "تسک‌هایی که امروز پیش رو داری. دایره‌ی کنار هر کدام را بزن تا انجام شود و XP بگیری.": "The tasks in front of you today. Tap the circle beside one to complete it and earn XP.",
     "اینباکس سریع": "Quick inbox",
@@ -78,7 +78,7 @@
     "جزئیات بیشتر": "More details",
     "روی عنوان تسک بزن تا وضعیت، زیرتسک، ددلاین اضافه، ویرایش و حذف را یک‌جا ببینی.": "Tap a task's title to see its status, subtasks, extra deadlines, editing and deleting in one place.",
     /* the guide itself: calendar */
-    "یک هفته، ساعت‌به‌ساعت از ۶ صبح تا ۳ بامداد. همه‌چیز با کشیدن انگشت انجام می‌شود.": "One week, hour by hour from 6 AM to 3 AM. Everything is done by dragging.",
+    "یک هفته، ساعت‌به‌ساعت از ۶ صبح تا ۳ بامداد. برای اسکرول با ماوس، روی فضای خالی دکمهٔ چپ یا راست را نگه دار و بکش.": "One week, hour by hour from 6 AM to 3 AM. To scroll with a mouse, hold the left or right button and drag on an empty area.",
     "رویداد جدید": "New event",
     "بالا «رویداد جدید» را بزن؛ عنوان، روز و ساعت کافی است.": "Tap “New event” above; a title, a day and a time are enough.",
     "جابه‌جایی و تغییر مدت": "Moving and changing the length",
@@ -1525,7 +1525,7 @@
   "ظاهر و سرعت": "Appearance and performance",
   "تم، لیکویید گلس و حالت پرفورمنس را انتخاب کن.": "Choose your theme, Liquid Glass and performance mode.",
   "نوار پایین": "Bottom bar",
-  "میان‌برهای نوار پایین را انتخاب و مرتب کن.": "Choose and arrange bottom bar shortcuts.",
+  "میان‌برهای نوار را انتخاب و مرتب کن. روی دسکتاپ با دکمهٔ «بیشتر» در نوار سمت راست، منوی بخش‌ها را باز و بسته کن.": "Choose and arrange your shortcuts. On desktop, use “More” on the right rail to open and close the section menu.",
   "پشتیبان و راهنما": "Backup and guides",
   "پشتیبان را خروجی بگیر یا بازیابی کن؛ راهنماها را هم اینجا پیدا می‌کنی.": "Export or restore a backup and find the section guides here.",
   "رکوردهایت و آمار این هفته را با گذشته مقایسه کن.": "Compare your records and this week’s stats with the past.",
@@ -1767,6 +1767,13 @@
   EXACT['📱 نمای گوشی'] = '📱 Phone layout';
   EXACT['چیدمان موبایل را در یک قاب جمع‌وجور و وسط صفحه نمایش بده؛ روی گوشی عرض صفحه حفظ می‌شود.'] = 'Show the mobile layout in a centered, comfortable-width frame; phones keep their full width.';
   EXACT['📱 فعال کردن نمای گوشی'] = '📱 Enable phone layout';
+
+  EXACT['منوی بخش‌ها'] = 'Section menu';
+  PATTERNS.unshift(
+    [/^([۰-۹]+) دقیقه بیشتر با ([۰-۹]+) XP$/, 'Add $1 min for $2 XP'],
+    [/^موجودی: ([۰-۹,]+) XP$/, 'Balance: $1 XP'],
+    [/^⏱️ ([۰-۹]+) دقیقه به مهلت کوئست اضافه شد · ([۰-۹]+) XP خرج شد$/, '⏱️ Added $1 minutes to the quest · Spent $2 XP']
+  );
 
   /* v24.18: dashboard no-repeat motivation deck */
   EXACT['جمله‌ی بعدی'] = 'Next quote';

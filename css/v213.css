@@ -119,7 +119,8 @@ html[data-theme="light"] .qs-card{border-color:rgba(8,145,178,.24);}
 
 /* ---- 4) the guide modal ------------------------------------------------- */
 
-.guide-modal{max-width:520px;}
+/* The shared modal scrim already blurs the page behind the guide. */
+.guide-modal{max-width:520px; --bf-modal:none;}
 .guide-head{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:12px;}
 .guide-head h2{margin:0;font-size:16px;}
 .guide-tabs{margin-bottom:14px;}
