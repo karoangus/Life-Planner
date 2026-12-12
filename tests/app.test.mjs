@@ -46,11 +46,12 @@ async function launch() {
     const page = await (await browser.newContext()).newPage();
     return { browser, page };
   } catch (_) { /* fall through */ }
-  const chromium = (await import('@sparticuz/chromium')).default;
+  const { default: chromium, inflate } = await import('@sparticuz/chromium');
   const puppeteer = (await import('puppeteer-core')).default;
-  // Extra libraries for the sandbox environment (no-op on other systems).
-  const extraLib = '/home/user/lp-tools/al2023/lib';
-  const ld = fs.existsSync(extraLib) ? extraLib + ':' + (process.env.LD_LIBRARY_PATH || '') : process.env.LD_LIBRARY_PATH;
+  // Use the same bundled libraries as the calendar and workspace suites.
+  const packageDir = path.dirname(path.dirname(fileURLToPath(import.meta.resolve('@sparticuz/chromium'))));
+  const libDir = await inflate(path.join(packageDir, 'bin', 'al2023.tar.br'));
+  const ld = `${path.join(libDir, 'lib')}:${process.env.LD_LIBRARY_PATH || ''}`;
   const browser = await puppeteer.launch({
     executablePath: await chromium.executablePath(),
     headless: true,
@@ -1240,6 +1241,13 @@ if (!useFallback) {
     const slot = document.getElementById('guideSlot-dashboard');
     const out = { steps: slot.querySelectorAll('.qs-step').length, done: slot.querySelectorAll('.qs-step.done').length };
 
+    /* Only an empty account qualifies for the three-step card. Check that
+       Settings can restore a dismissed card before populating this one. */
+    slot.querySelector('[data-qs-x]').click();
+    out.dismissed = !slot.querySelector('.qs-card');
+    window.lpResetGuides();
+    out.cardIsBack = !!slot.querySelector('.qs-card');
+
     /* step 1 — write one task through the real sheet */
     slot.querySelector('[data-qs-go="0"]').click();
     out.step1OpenedTask = document.getElementById('taskModalBg').classList.contains('open');
@@ -1298,7 +1306,9 @@ if (!useFallback) {
     /* «نمایش دوباره» brings the automatic guides back */
     window.lpResetGuides();
     out.resetState = JSON.parse(localStorage.getItem('lifePlannerGuides_v213'));
-    out.cardIsBack = document.getElementById('guideSlot-dashboard').innerHTML.includes('qs-card');
+    // A nonempty account gets the dashboard hint, never a second onboarding.
+    out.hintIsBack = !!document.querySelector('#guideSlot-dashboard .guide-hint') &&
+      !document.querySelector('#guideSlot-dashboard .qs-card');
     /* English mode reads the whole guide */
     localStorage.setItem('lifePlannerLang_v1', 'en');
     out.translated = ['سه قدم اول', 'راهنمای بخش‌ها', 'راهنمای تسک‌ها', 'تیکش بزن',
@@ -1311,9 +1321,11 @@ if (!useFallback) {
     localStorage.setItem('lifePlannerLang_v1', 'fa');
     return out;
   });
-  check('v21.3 the card never comes back on its own, but Settings can bring it',
+  check('v21.3 Settings can restore a dismissed card on an empty account',
+    v213qs.dismissed && v213qs.cardIsBack, JSON.stringify(v213qs));
+  check('v21.3 after completion Settings restores the hint, not the three-step card',
     v213after.slot === '' && v213after.settingsCard && v213after.resetState.qs === '' &&
-    v213after.cardIsBack, JSON.stringify(v213after));
+    v213after.hintIsBack, JSON.stringify(v213after));
   check('v21.3 every new string has an English translation',
     v213after.translated.every(t => t && !/[\u0600-\u06FF]/.test(t)), JSON.stringify(v213after.translated));
 
