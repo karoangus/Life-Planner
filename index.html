@@ -9,15 +9,15 @@
 <link rel="icon" href="icon-192.png">
 <link rel="apple-touch-icon" href="icon-192.png">
 <link rel="preload" href="fonts/Vazirmatn-Variable.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="css/app.css?v=24.18">
-<link rel="stylesheet" href="css/design-system.css?v=24.18">
-<link rel="stylesheet" href="css/v20.css?v=24.18">
-<link rel="stylesheet" href="css/v213.css?v=24.18">
-<link rel="stylesheet" href="css/v22.css?v=24.18">
-<link rel="stylesheet" href="css/ui-refresh.css?v=24.18">
-<link rel="stylesheet" href="css/offline.css?v=24.18">
-<link rel="stylesheet" href="css/rewards.css?v=24.18">
-<link rel="stylesheet" href="css/workspace.css?v=24.18">
+<link rel="stylesheet" href="css/app.css?v=24.19">
+<link rel="stylesheet" href="css/design-system.css?v=24.19">
+<link rel="stylesheet" href="css/v20.css?v=24.19">
+<link rel="stylesheet" href="css/v213.css?v=24.19">
+<link rel="stylesheet" href="css/v22.css?v=24.19">
+<link rel="stylesheet" href="css/ui-refresh.css?v=24.19">
+<link rel="stylesheet" href="css/offline.css?v=24.19">
+<link rel="stylesheet" href="css/rewards.css?v=24.19">
+<link rel="stylesheet" href="css/workspace.css?v=24.19">
 
 <script>
 /* v16.2 — apply the saved Performance Mode before the first paint, so a phone
@@ -50,9 +50,12 @@ try{
     <div class="bnav-item" id="bnav-slot1" data-slot="1"></div>
     <div class="bnav-item" id="bnav-slot2" data-slot="2"></div>
     <div class="bnav-item" id="bnav-slot3" data-slot="3"></div>
-    <div class="bnav-more" id="bnavMoreBtn" onclick="openSheet()">
-      <span class="bic">☰</span><span>بیشتر</span>
-    </div>
+    <button type="button" class="bnav-more" id="bnavMoreBtn" aria-controls="sheetDrawer" aria-expanded="false" title="منوی بخش‌ها" onclick="toggleSheet()">
+      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
+        <path d="M3 6h18"/><path d="M3 12h18"/><path d="M3 18h18"/>
+      </svg>
+      <span>بیشتر</span>
+    </button>
     <!-- v13: optional second row for up to 5 extra quick-access buttons -->
     <div class="bnav-extras-row" id="bnavExtrasRow"></div>
   </nav>
@@ -60,8 +63,8 @@ try{
   <!-- SHEET OVERLAY -->
   <div class="sheet-overlay" id="sheetOverlay" onclick="closeSheet()"></div>
 
-  <!-- BOTTOM SHEET DRAWER -->
-  <div class="sheet-drawer" id="sheetDrawer">
+  <!-- Section menu: bottom sheet on phones, right drawer on desktop. -->
+  <nav class="sheet-drawer" id="sheetDrawer" aria-label="منوی بخش‌ها" inert>
     <div class="sheet-handle-row" id="sheetHandleRow">
       <div class="sheet-handle"></div>
     </div>
@@ -70,20 +73,20 @@ try{
         <div class="sheet-brand-mark">🧠</div>
         <div class="sheet-brand-txt"><b>برنامه‌ریز هوشمند</b><span>Life Planner AI</span></div>
       </div>
-      <div class="sheet-close" onclick="closeSheet()">✕</div>
+      <button class="sheet-close" type="button" aria-label="بستن" onclick="closeSheet()">✕</button>
     </div>
-    <div class="sheet-xp" onclick="showView('profile'); closeSheet();">
-      <div class="xp-row"><span>سطح <b class="xp-level num" id="xpLevelSheet">1</b> <span id="xpTitleIconSheet">🌱</span></span><span class="num" id="xpTextSheet">0/100</span></div>
-      <div class="xp-bar-track"><div class="xp-bar-fill" id="xpBarSheet" style="width:0%"></div></div>
-      <div style="font-size:11px; color:var(--txt-dim2); margin-top:5px; font-weight:700;" id="xpTitleNameSheet">تازه‌کار</div>
-    </div>
+    <button type="button" class="sheet-xp" data-view="profile" onclick="showView(this.dataset.view)">
+      <span class="xp-row"><span>سطح <b class="xp-level num" id="xpLevelSheet">1</b> <span id="xpTitleIconSheet">🌱</span></span><span class="num" id="xpTextSheet">0/100</span></span>
+      <span class="xp-bar-track"><span class="xp-bar-fill" id="xpBarSheet" style="width:0%"></span></span>
+      <span style="font-size:11px; color:var(--txt-dim2); margin-top:5px; font-weight:700;" id="xpTitleNameSheet">تازه‌کار</span>
+    </button>
     <div class="sheet-body">
       <div class="sheet-section-label">📱 بخش‌ها</div>
       <div id="moreViewList"></div>
       <div id="themeCompat" style="display:none"><span id="themeIcon">🌙</span><span id="themeLabel">تم تاریک</span></div>
-      <input type="file" id="importFile" accept=".json" style="display:none">
     </div>
-  </div>
+  </nav>
+  <input type="file" id="importFile" accept=".json" style="display:none">
 
   <!-- MAIN -->
   <div class="main">
@@ -1091,7 +1094,7 @@ try{
       </div>
 
       <div class="card settings-card settings-version-card">
-        <div><div class="muted">🏷️ نسخه برنامه</div><strong id="settingsVersion">24.18</strong></div>
+        <div><div class="muted">🏷️ نسخه برنامه</div><strong id="settingsVersion">24.19</strong></div>
         <div class="muted">همه‌جا هماهنگ با نسخه فعلی</div>
       </div>
     </div>
@@ -1476,7 +1479,7 @@ try{
     <p class="guide-lead">داشبورد یعنی «امروز چه‌کار داری؟» — جمله‌ی امروز، مأموریت، برنامه‌ی امروز و جایزه‌ات.</p>
     <div class="guide-rows">
       <div class="guide-row"><span class="guide-ic">👋</span><div class="guide-row-txt"><b>سلام و جمله‌ی امروز</b><span>تاریخ امروز و یک جمله‌ی انگیزشی؛ با «تغییر حال‌وهوا» لحن جمله عوض می‌شود و با «پیام سفارشی» جمله‌ی خودت را می‌نویسی.</span></div></div>
-      <div class="guide-row"><span class="guide-ic">🎯</span><div class="guide-row-txt"><b>مأموریت روزانه</b><span>یک کار کوچک با جایزه‌ی XP: «انجامش دادم» جایزه می‌دهد و «ردش کن» کمی XP کم می‌کند. با تیک «مرخصی» هیچ مأموریتی نمی‌آید.</span></div></div>
+      <div class="guide-row"><span class="guide-ic">🎯</span><div class="guide-row-txt"><b>مأموریت روزانه</b><span>«انجامش دادم» جایزه می‌دهد و «ردش کن» کمی XP کم می‌کند. قبل از پایان مهلت، هر بار با ۲ XP از کیف پولت ۵ دقیقه وقت بیشتر بگیر. با تیک «مرخصی» هیچ مأموریتی نمی‌آید.</span></div></div>
       <div class="guide-row"><span class="guide-ic">📋</span><div class="guide-row-txt"><b>برنامه‌ی امروز</b><span>تسک‌هایی که امروز پیش رو داری. دایره‌ی کنار هر کدام را بزن تا انجام شود و XP بگیری.</span></div></div>
       <div class="guide-row"><span class="guide-ic">🎁</span><div class="guide-row-txt"><b>جایزه</b><span>جایزه‌ی بعدی با شمارش معکوس زنده دیده می‌شود؛ وقتی زمانش برسد کارت آماده می‌شود و با «جایزه‌ام رو گرفتم» چرخه‌ی بعدی خودکار شروع می‌شود. مدیریت کامل در بخش «🎁 جایزه» است.</span></div></div>
       <div class="guide-row"><span class="guide-ic">📥</span><div class="guide-row-txt"><b>اینباکس سریع</b><span>دکمه‌ی 📥 بالا برای فکرهای یکهویی است: فقط بنویس، بعداً در بخش تسک‌ها مرتبش کن.</span></div></div>
@@ -1505,7 +1508,7 @@ try{
   </section>
 
   <section class="guide-panel" data-g="calendar" role="tabpanel">
-    <p class="guide-lead">یک هفته، ساعت‌به‌ساعت از ۶ صبح تا ۳ بامداد. همه‌چیز با کشیدن انگشت انجام می‌شود.</p>
+    <p class="guide-lead">یک هفته، ساعت‌به‌ساعت از ۶ صبح تا ۳ بامداد. برای اسکرول با ماوس، روی فضای خالی دکمهٔ چپ یا راست را نگه دار و بکش.</p>
     <div class="guide-rows">
       <div class="guide-row"><span class="guide-ic">➕</span><div class="guide-row-txt"><b>رویداد جدید</b><span>بالا «رویداد جدید» را بزن؛ عنوان، روز و ساعت کافی است.</span></div></div>
       <div class="guide-row"><span class="guide-ic">🖐️</span><div class="guide-row-txt"><b>جابه‌جایی و تغییر مدت</b><span>رویداد را بکش تا جابه‌جا شود؛ لبهٔ بالا یا پایینش را یک لحظه نگه دار و بعد بکش تا مدتش کم‌وزیاد شود. روی خانه‌ی خالی بزن تا رویداد جدید بسازی.</span></div></div>
@@ -1641,7 +1644,7 @@ try{
     <div class="guide-rows">
       <div class="guide-row"><span class="guide-ic">🌐</span><div class="guide-row-txt"><b>زبان و اندازه</b><span>زبان، اندازه‌ی فونت و اندازه‌ی رابط را جداگانه تنظیم کن.</span></div></div>
       <div class="guide-row"><span class="guide-ic">🎨</span><div class="guide-row-txt"><b>ظاهر و سرعت</b><span>تم، لیکویید گلس و حالت پرفورمنس را انتخاب کن.</span></div></div>
-      <div class="guide-row"><span class="guide-ic">📱</span><div class="guide-row-txt"><b>نوار پایین</b><span>میان‌برهای نوار پایین را انتخاب و مرتب کن.</span></div></div>
+      <div class="guide-row"><span class="guide-ic">📱</span><div class="guide-row-txt"><b>نوار پایین</b><span>میان‌برهای نوار را انتخاب و مرتب کن. روی دسکتاپ با دکمهٔ «بیشتر» در نوار سمت راست، منوی بخش‌ها را باز و بسته کن.</span></div></div>
       <div class="guide-row"><span class="guide-ic">📴</span><div class="guide-row-txt"><b>آفلاین و اینترنت ملی</b><span>کارت «📴 آفلاین و اینترنت ملی» وضعیت ذخیره‌ی آفلاین، تست آفلاین و نصب روی گوشی را دارد؛ بعد از یک بار لود، برنامه برای همیشه بدون اینترنت کار می‌کند.</span></div></div>
       <div class="guide-row"><span class="guide-ic">💾</span><div class="guide-row-txt"><b>پشتیبان و راهنما</b><span>پشتیبان را خروجی بگیر یا بازیابی کن؛ راهنماها را هم اینجا پیدا می‌کنی.</span></div></div>
     </div>
@@ -1680,25 +1683,25 @@ try{
 <div class="toast" id="toast"></div>
 
 <!-- v24.18: 500 original quotes (100 per mood) with no-repeat shuffled deck -->
-<script src="js/motivation.js?v=24.18"></script>
-<script src="js/core.js?v=24.18"></script>
-<script src="js/enhancements.js?v=24.18"></script>
-<script src="js/sw-register.js?v=24.18"></script>
+<script src="js/motivation.js?v=24.19"></script>
+<script src="js/core.js?v=24.19"></script>
+<script src="js/enhancements.js?v=24.19"></script>
+<script src="js/sw-register.js?v=24.19"></script>
 
-<script src="js/pomodoro.js?v=24.18"></script>
+<script src="js/pomodoro.js?v=24.19"></script>
 <!-- v20: v19 script removed -->
-<script src="js/lang.js?v=24.18"></script>
-<script src="js/v16.js?v=24.18"></script>
-<script src="js/v162.js?v=24.18"></script>
-<script src="js/v21.js?v=24.18"></script>
+<script src="js/lang.js?v=24.19"></script>
+<script src="js/v16.js?v=24.19"></script>
+<script src="js/v162.js?v=24.19"></script>
+<script src="js/v21.js?v=24.19"></script>
 <!-- v21.3: section guides + «سه قدم اول» for a brand-new user -->
-<script src="js/v213.js?v=24.18"></script>
+<script src="js/v213.js?v=24.19"></script>
 <!-- v22: Liquid Glass switch + Aurora Prism celebration -->
-<script src="js/v22.js?v=24.18"></script>
+<script src="js/v22.js?v=24.19"></script>
 <!-- v24.8: recurring personal rewards + dashboard countdown -->
-<script src="js/rewards.js?v=24.18"></script>
+<script src="js/rewards.js?v=24.19"></script>
 <!-- v24.7: offline / national-internet persistence + PWA install -->
-<script src="js/offline.js?v=24.18"></script>
+<script src="js/offline.js?v=24.19"></script>
 
 </body>
 </html>

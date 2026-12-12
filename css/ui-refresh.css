@@ -57,37 +57,60 @@ input,textarea,select{accent-color:var(--neon);}
 #view-dashboard .motivation-row{gap:14px;}
 #view-dashboard .motivation-ic{width:42px;height:42px;display:grid;place-items:center;border-radius:14px;background:color-mix(in srgb,var(--neon) 12%,transparent);}
 
-/* Floating navigation rail + persistent section list for wide workspaces.
-   The very same controls remain a thumb-friendly bottom bar and sheet on mobile. */
+/* One menu button on both layouts. The desktop rail stays usable while the
+   drawer glides out behind it; the calendar never has to reflow mid-slide. */
+.bnav-more{border:0; background:none;}
+.bnav-more path{transition:transform .25s ease, opacity .18s ease;}
+.bnav-more[aria-expanded="true"] path:first-child{transform-origin:12px 6px;transform:translateY(6px) rotate(45deg);}
+.bnav-more[aria-expanded="true"] path:nth-child(2){opacity:0;}
+.bnav-more[aria-expanded="true"] path:last-child{transform-origin:12px 18px;transform:translateY(-6px) rotate(-45deg);}
+.sheet-xp{text-align:start;}
+.sheet-xp .xp-bar-track,.sheet-xp .xp-bar-fill,#xpTitleNameSheet{display:block;}
+.sheet-nav-item{width:100%; text-align:start;}
+.sheet-nav-item.pinned{display:none;}
 @media (min-width:1080px){
+  .app{--rail-width:78px;}
+  html:not(.lp-phone) .app{padding-right:var(--rail-width);}
+  html:not(.lp-phone) .sheet-nav-item.pinned{display:flex;}
+  html:not(.lp-phone) .bottom-nav{z-index:161;}
   .bottom-nav{
-    inset:0 0 0 auto; width:78px; height:auto; box-sizing:border-box;
+    inset:0 0 0 auto; width:var(--rail-width); height:auto; box-sizing:border-box;
     flex-direction:column; flex-wrap:nowrap; justify-content:flex-start; gap:7px;
     padding:20px 9px max(18px,env(safe-area-inset-bottom));
     background:color-mix(in srgb,var(--refresh-glass) 90%,transparent);
     border:0; border-left:1px solid var(--refresh-line); box-shadow:8px 0 36px rgba(0,0,0,.12);
     -webkit-backdrop-filter:blur(16px) saturate(1.3); backdrop-filter:blur(16px) saturate(1.3);
   }
-  .bottom-nav .bnav-item,.bottom-nav .bnav-more{
+  .bottom-nav[data-slot-count] .bnav-item,.bottom-nav .bnav-more{
     flex:0 0 58px; width:100%; min-width:0; padding:7px 2px; gap:5px;
     border-radius:16px; color:var(--txt-dim2); transition:background-color .16s,color .16s,transform .16s;
   }
   .bottom-nav .bnav-item .bic,.bottom-nav .bnav-more .bic{font-size:21px;}
   .bottom-nav .bnav-item span,.bottom-nav .bnav-more span{font-size:9px;max-width:68px;}
   .bottom-nav .bnav-item.active{background:color-mix(in srgb,var(--neon) 13%,transparent); color:var(--neon); box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--neon) 20%,transparent);}
-  /* All sections are already listed in the persistent sidebar on desktop. */
-  .bottom-nav .bnav-more{display:none;}
+  html:not(.lp-phone) .bottom-nav .bnav-more{
+    order:-1; color:var(--neon); background:var(--refresh-soft);
+    border:1px solid var(--refresh-line); margin-bottom:6px;
+  }
+  html:not(.lp-phone) .bottom-nav .bnav-more:is(:hover,[aria-expanded="true"]){
+    background:var(--neon-15); border-color:var(--neon-35);
+  }
   .bottom-nav.extended{height:auto;min-height:0;}
-  .bottom-nav.extended .bnav-extras-row{display:flex; flex:0 1 auto; width:100%; flex-direction:column; gap:7px; overflow:auto; scrollbar-width:none;}
+  .bottom-nav.extended .bnav-extras-row{display:flex; flex:0 1 auto; width:100%; flex-direction:column; justify-content:flex-start; gap:7px; overflow:auto; scrollbar-width:none;}
   .bottom-nav.extended .bnav-extras-row .bnav-item{flex:0 0 55px; min-width:0; max-width:none; padding:7px 2px;}
   .bottom-nav.extended ~ .main{padding-bottom:30px;}
-  .sheet-overlay{display:none!important;}
+  html:not(.lp-phone) .sheet-overlay{right:var(--rail-width); transition:opacity .3s ease;}
   .sheet-drawer{
-    inset:0 78px 0 auto; width:244px; max-height:none; border:0; border-left:1px solid var(--refresh-line);
-    border-radius:0; transform:none; transition:none; visibility:visible;
-    background:color-mix(in srgb,var(--bg2) 76%,transparent);
-    -webkit-backdrop-filter:blur(18px) saturate(1.25); backdrop-filter:blur(18px) saturate(1.25);
-    box-shadow:8px 0 32px rgba(0,0,0,.11);
+    inset:0 auto 0 100%; width:244px; max-height:none; border:0; border-left:1px solid var(--refresh-line);
+    /* Ease into closing so the visible part of the slide lasts until the
+       drawer reaches the rail, rather than racing behind it immediately. */
+    border-radius:0; animation:none; transform:none; transition:transform .36s cubic-bezier(.4,0,.5,1);
+    background:color-mix(in srgb,var(--bg2) 94%,transparent);
+    box-shadow:-8px 0 32px rgba(0,0,0,.14);
+  }
+  .sheet-drawer.open{
+    transform:translate3d(calc(-100% - var(--rail-width)),0,0);
+    transition-timing-function:cubic-bezier(.22,1,.36,1);
   }
   .sheet-handle-row,.sheet-header .sheet-close{display:none;}
   .sheet-header{padding:22px 19px 15px;}
@@ -97,13 +120,12 @@ input,textarea,select{accent-color:var(--neon);}
   .sheet-section-label{padding:10px 8px 8px;}
   .sheet-nav-item{padding:10px 11px; border-radius:13px; font-size:12px; margin:3px 0;}
   .sheet-nav-item.active{background:color-mix(in srgb,var(--neon) 12%,transparent); border-color:color-mix(in srgb,var(--neon) 23%,transparent); color:var(--neon);}
-  .main{margin-right:322px; padding:28px clamp(24px,3.2vw,56px) 50px;}
+  .main{padding:28px clamp(24px,3.2vw,56px) 50px;}
   .main > .view{max-width:1500px; margin:0 auto;}
   .topbar{margin-bottom:24px;}
-  .sheet-drawer.open{transform:none;}
 }
 @media (min-width:1500px){
-  .main{margin-right:348px; padding-left:64px; padding-right:64px;}
+  .main{padding-left:64px; padding-right:64px;}
   .sheet-drawer{width:270px;}
   #view-dashboard .dash-grid{grid-template-columns:minmax(0,1.65fr) minmax(330px,1fr);}
 }

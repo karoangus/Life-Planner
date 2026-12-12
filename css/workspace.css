@@ -16,6 +16,13 @@ input[type=text], input[type=date], input[type=time], input[type=number] { font-
 .jalali-day, .pomo-score, .pomo-stat-mini .n, .pomo-focus-time,
 .pomo-result-score { font-family: Vazirmatn, sans-serif; }
 
+/* Only a confirmed mouse drag takes over the cursor and selection. */
+html.lp-panning, html.lp-panning * {
+  cursor: grabbing !important;
+  user-select: none !important;
+  -webkit-user-select: none !important;
+}
+
 /* Center readable workspaces at tablet-landscape sizes as well as on desktop.
    The weekly grid gets its own tighter measure so seven day columns don't turn
    into oversized blocks on ultrawide screens. Its hour geometry is unchanged,
@@ -28,10 +35,10 @@ input[type=text], input[type=date], input[type=time], input[type=number] { font-
   .sheet-body { overscroll-behavior: contain; }
   .bottom-nav { overflow-y: auto; scrollbar-width: thin; }
 }
-/* On typical laptops the original 322px navigation leaves too little room. */
+/* Keep the menu and workspace compact on laptops. */
 @media (min-width: 1080px) and (max-width: 1399px) {
   .sheet-drawer { width: 208px; }
-  .main { margin-right: 286px; padding-inline: 24px; }
+  .main { padding-inline: 24px; }
   #view-dashboard .dash-grid { grid-template-columns: minmax(0, 1fr) !important; }
   #view-dashboard .dash-tile-quest, #view-dashboard .dash-tile-tasks {
     grid-column: 1 !important; grid-row: auto !important;

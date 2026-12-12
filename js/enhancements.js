@@ -164,6 +164,69 @@ function awardManualStudyXP(minutes, date){
   return award;
 }
 
+/* Mouse grab-to-scroll. Touch keeps its native scrolling; controls and calendar
+   blocks keep their own gestures. An empty hour is still clickable until the
+   mouse has actually moved far enough to scroll. */
+(function enableMousePan(){
+  const root=document.documentElement;
+  const controls='a,button,input,textarea,select,label,summary,[contenteditable],[draggable="true"],[role="button"],[onclick],.chip-opt,.ev-block,#pomoCircle,#notePopBody,.daily-checklist-details-note';
+  let pan=null, suppressButton=null;
+
+  function finish(e){
+    if(!pan || (e.pointerId!=null && e.pointerId!==pan.id)) return;
+    const {box,id,active,button}=pan;
+    pan=null;
+    if(!active) return;
+    root.classList.remove('lp-panning');
+    if(box.hasPointerCapture(id)) box.releasePointerCapture(id);
+    if(e.type==='pointerup'){
+      // Only swallow this release, not the next click on a calendar slot.
+      suppressButton=button;
+      setTimeout(()=>{ suppressButton=null; },0);
+    }
+  }
+  document.addEventListener('pointerdown', e=>{
+    suppressButton=null;
+    if(pan || e.pointerType!=='mouse' || (e.button!==0 && e.button!==2) ||
+       e.defaultPrevented || e.shiftKey || e.ctrlKey || e.metaKey || e.altKey || lpGestureBusy()) return;
+    const target=e.target;
+    if(!(target instanceof Element) || (target.closest(controls) && !target.closest('.sheet-nav-item'))) return;
+    if(e.button===2 && window.getSelection()?.isCollapsed===false) return;
+    const panel=target.closest('.sheet-body,.modal');
+    if(!panel && !target.closest('.main') && !target.matches('html,body,.app')) return;
+    const box=panel || document.scrollingElement;
+    if(!box || box.scrollHeight<=box.clientHeight) return;
+    pan={id:e.pointerId,button:e.button,box,x:e.clientX,y:e.clientY,active:false};
+  });
+  document.addEventListener('pointermove', e=>{
+    if(!pan || e.pointerId!==pan.id) return;
+    if(!(e.buttons & (pan.button===0 ? 1 : 2))) return finish(e);
+    const dy=e.clientY-pan.y;
+    if(!pan.active){
+      const dx=e.clientX-pan.x;
+      if(Math.max(Math.abs(dx),Math.abs(dy))<6) return;
+      if(Math.abs(dx)>Math.abs(dy)) return finish(e); // horizontal text selection
+      lpCancelCalScroll();
+      pan.active=true;
+      root.classList.add('lp-panning');
+      window.getSelection()?.removeAllRanges();
+      if(e.isTrusted) pan.box.setPointerCapture(pan.id);
+    }
+    pan.box.scrollTop-=dy;
+    pan.y=e.clientY;
+  },{passive:true});
+  for(const type of ['pointerup','pointercancel','lostpointercapture']) document.addEventListener(type,finish);
+  window.addEventListener('blur',finish);
+  document.addEventListener('click', e=>{
+    if(suppressButton===0){ e.preventDefault(); e.stopPropagation(); }
+  },true);
+  document.addEventListener('contextmenu', e=>{
+    // Some platforms dispatch the menu on press, others after release. Only
+    // reserve right-drag on scrollable surfaces; Shift and controls keep it.
+    if(!e.shiftKey && (pan?.button===2 || suppressButton===2)) e.preventDefault();
+  });
+})();
+
 /* ============ APP UPDATE CHECK ============ */
 let lpV64UpdateShown=false;
 function showLifePlannerUpdate(v){

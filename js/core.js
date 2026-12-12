@@ -370,10 +370,13 @@ function getPinnedOption(id){
 function renderMoreViews(){
   const box=document.getElementById('moreViewList');
   if(!box)return;
-  box.innerHTML=PINNED_NAV_OPTIONS
-    .filter(item=>!PINNED_VIEWS.includes(item.id) && !PINNED_VIEWS_EXTRA.includes(item.id))
-    .map(item=>`<div class="sheet-nav-item" data-view="${item.id}" onclick="showView('${item.id}'); closeSheet();"><span class="ic">${item.icon}</span> ${item.label}</div>`)
-    .join('');
+  // The desktop drawer lists every section. The mobile sheet omits the
+  // shortcuts that are already in its bottom bar (including the extra row).
+  box.innerHTML=PINNED_NAV_OPTIONS.map(item=>{
+    const pinned=PINNED_VIEWS.includes(item.id) || PINNED_VIEWS_EXTRA.includes(item.id);
+    const classes='sheet-nav-item'+(pinned?' pinned':'')+(viewActive(item.id)?' active':'');
+    return `<button type="button" class="${classes}" data-view="${item.id}" onclick="showView(this.dataset.view)"><span class="ic">${item.icon}</span> ${item.label}</button>`;
+  }).join('');
 }
 
 function inboxTaskCount(){
@@ -469,6 +472,7 @@ window.__CITY_TRACKS = {day:['audio/city_day.ogg'], night:['audio/city_night.ogg
 function showView(v){
   const target=document.getElementById('view-'+v);
   if(!target)return;
+  if(document.getElementById('sheetDrawer').classList.contains('open')) closeSheet();
   document.querySelectorAll('.view').forEach(el=>el.classList.remove('active'));
   target.classList.add('active');
 
@@ -676,14 +680,24 @@ function resetPinnedNav(){
   toast('↩️ نوار پایین به حالت پیش‌فرض برگشت');
 }
 
-function openSheet(){
-  document.getElementById('sheetOverlay').classList.add('open');
-  document.getElementById('sheetDrawer').classList.add('open');
+/* The same control opens the mobile sheet and the desktop side drawer. */
+function setSheetOpen(open){
+  const drawer=document.getElementById('sheetDrawer');
+  const button=document.getElementById('bnavMoreBtn');
+  if(!open && drawer.contains(document.activeElement)) button.focus({preventScroll:true});
+  button.setAttribute('aria-expanded', String(open));
+  button.querySelector('span').textContent=open?'بستن':'بیشتر';
+  drawer.inert=!open;
+  document.querySelector('.main').inert=open;
+  document.getElementById('sheetOverlay').classList.toggle('open',open);
+  drawer.classList.toggle('open',open);
 }
-function closeSheet(){
-  document.getElementById('sheetOverlay').classList.remove('open');
-  document.getElementById('sheetDrawer').classList.remove('open');
-}
+function openSheet(){ setSheetOpen(true); }
+function closeSheet(){ setSheetOpen(false); }
+function toggleSheet(){ setSheetOpen(!document.getElementById('sheetDrawer').classList.contains('open')); }
+document.addEventListener('keydown', e=>{
+  if(e.key==='Escape' && document.getElementById('sheetDrawer').classList.contains('open')) closeSheet();
+});
 function showThemePanel(){
   closeSheet();
   // cycle themes from the existing themeToggle logic
@@ -1491,6 +1505,32 @@ function questSkipPenalty(questXp){
   const timerPenalty = Math.floor(xp / 2);
   return Math.max(timerPenalty + 1, Math.ceil(xp * 0.65));
 }
+/* Extra time is a purchase from the XP Shop wallet, not a level penalty.
+   Extend the existing deadline and the progress bar's total by equal amounts. */
+const QUEST_EXTENSION_MIN = 5;
+const QUEST_EXTENSION_COST = 2;
+function extendQuestTime(){
+  const q=DB.quest.current;
+  if(questLeaveOn() || !q?.startedAt || !Number.isFinite(q.expiresAt) || !Number.isFinite(q.durationMs)) return;
+  // The deadline may have passed since the last one-second tick.
+  if(Date.now()>=q.expiresAt){ failQuest(); return; }
+  if(!spendXP(QUEST_EXTENSION_COST)){ toast('⚠️ XP کافی نداری'); return; }
+  const extra=QUEST_EXTENSION_MIN*60*1000;
+  q.expiresAt+=extra;
+  q.durationMs+=extra;
+  persist();
+  renderQuestBox();
+  toast(`⏱️ ${toFaDigits(QUEST_EXTENSION_MIN)} دقیقه به مهلت کوئست اضافه شد · ${toFaDigits(QUEST_EXTENSION_COST)} XP خرج شد`);
+}
+function updateQuestWallet(el){
+  const button=el.querySelector('.quest-extend-btn');
+  const balance=DB.xpWallet||0;
+  if(!button || button.dataset.balance===String(balance)) return;
+  button.dataset.balance=String(balance);
+  button.disabled=balance<QUEST_EXTENSION_COST;
+  button.title=button.disabled?'⚠️ XP کافی نداری':'';
+  el.querySelector('#questWallet').textContent=`موجودی: ${faNum(balance)} XP`;
+}
 function completeQuest(){
   if(!DB.quest.current) return;
   const q = DB.quest.current;
@@ -1651,13 +1691,24 @@ function renderQuestBox(){
           <div class="quest-info">
             <div class="quest-tier-lbl" style="color:${meta.color};">${meta.icon} ${meta.label}</div>
             <div class="quest-title">${esc(q.text)}</div>
-            <div class="quest-active-timer" style="margin-top:6px; font-size:12px; color:var(--txt-dim); display:flex; align-items:center; gap:6px;">
-              <span>⏳ مهلت انجام:</span>
-              <span class="quest-active-countdown" style="font-family:'Consolas','JetBrains Mono',monospace; font-weight:800; color:${meta.color}; font-size:13px;">${fmtCountdown(remain)}</span>
-            </div>
             <div class="quest-no-penalty">🍃 بدون جریمه — اگه شرایطش رو نداری راحت رد کن</div>
           </div>
-          <div class="quest-xp" style="color:${meta.color};">+${q.xp} XP</div>
+          <div class="quest-xp" dir="ltr" style="color:${meta.color};">+${q.xp} XP</div>
+        </div>
+        <div class="quest-time-row">
+          <div class="quest-active-timer">
+            <span>⏳ مهلت انجام:</span>
+            <span class="quest-active-countdown" dir="ltr" style="color:${meta.color};">${fmtCountdown(remain)}</span>
+          </div>
+          ${q.startedAt?`<div class="quest-extension">
+            <button class="quest-extend-btn" type="button" onclick="extendQuestTime()" aria-describedby="questWallet">
+              <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M21 12a9 9 0 1 0-9 9M12 7v5l3 2m4 2v6m-3-3h6"/>
+              </svg>
+              <span>${toFaDigits(QUEST_EXTENSION_MIN)} دقیقه بیشتر با ${toFaDigits(QUEST_EXTENSION_COST)} XP</span>
+            </button>
+            <span id="questWallet" aria-live="polite"></span>
+          </div>`:''}
         </div>
         <div class="quest-wait-track" style="margin-top:10px;"><div class="quest-active-fill quest-wait-fill" style="width:${pct.toFixed(2)}%; background:${meta.color};"></div></div>
         <div class="quest-actions">
@@ -1671,6 +1722,7 @@ function renderQuestBox(){
       </div>`;
     }
     if(dashboardActive()){
+      updateQuestWallet(el);
       const activeCountEl = el.querySelector('.quest-active-countdown');
       const activeFillEl = el.querySelector('.quest-active-fill');
       const txt = fmtCountdown(remain);
@@ -4909,6 +4961,18 @@ const CAL_EDGE_ARM_MS=200, CAL_EDGE_MOVE_PX=6, CAL_EDGE_SIDE_PX=6;
 const LP_UNDO_WINDOW_MS=8000;
 const CAL_DAY_MIN=1440;
 const CAL_SPAN_MIN=(CAL_END_HOUR-CAL_START_HOUR)*60;
+/* The grid is drawn in layout px, but clientX/Y and the fixed drag preview
+   live in viewport px. Measure the rendered column rather than assuming the
+   browser applied a particular zoom or multiplying by the font setting. */
+function lpCalScale(rect){
+  return rect.height / ((CAL_END_HOUR-CAL_START_HOUR)*CAL_PX_HOUR) || 1;
+}
+/* Count pointer travel and real page scroll from the grab point. Reading the
+   grid's top each frame would also count the view's entrance animation, enough
+   to shift a sideways drag by a whole 15-minute step. */
+function lpCalDeltaY(g){
+  return (g.lastY-g.startY + window.scrollY-g.startScrollY)/g.scale;
+}
 /* v24.5 — how much room an event name gets inside its block. Both numbers are
    mirrored in css/app.css (`.ev-block .ev-title` line-height / padding), so the
    line count renderCalendar() writes into `--ev-lines` is exactly what fits. */
@@ -5042,8 +5106,12 @@ function openCalendarSlot(dayIdx,gridHour,clientY,slotEl){
 /* v21.8 — one rAF-driven easeOutCubic scroll instead of nested/blocking
    scrollIntoView calls. Cancels itself when a newer scroll starts. */
 let lpCalScrollAnim=0;
-function lpSmoothScrollToY(targetY, duration=480){
+function lpCancelCalScroll(){
   if(lpCalScrollAnim) cancelAnimationFrame(lpCalScrollAnim);
+  lpCalScrollAnim=0;
+}
+function lpSmoothScrollToY(targetY, duration=480){
+  lpCancelCalScroll();
   const doc=document.documentElement;
   const maxY=Math.max(0,(doc.scrollHeight||targetY)-window.innerHeight);
   const to=Math.max(0,Math.min(targetY,maxY));
@@ -5092,7 +5160,7 @@ function calEventPlacements(e){
   });
   return out;
 }
-const lpDragState={ drag:null, resize:null, edgeGrab:null, holdTimer:null, suppressClickUntil:0 };
+const lpDragState={ drag:null, resize:null, edgeGrab:null, hold:null, suppressClickUntil:0 };
 /* ============ v24.5 — «جا شدن» : DROP INTO THE GAP BETWEEN TWO EVENTS ======
    Dropping a block into a hole that is shorter than the block used to be a
    straight collision — the move was refused (or turned into a swap), even
@@ -5176,81 +5244,74 @@ function lpCandidateConflicts(candidate,events){
   return null;
 }
 function lpCalColumns(){ return [...document.querySelectorAll('#weekGrid .lp-cal-day')]; }
-function lpCancelHold(){ if(lpDragState.holdTimer){ clearTimeout(lpDragState.holdTimer); lpDragState.holdTimer=null; } }
 function lpBlockScroll(e){ if(lpDragState.drag||lpDragState.resize) e.preventDefault(); }
-/* True while any calendar gesture (move, resize, or an edge still being judged)
-   owns the pointer — a second finger or button must not start another one. */
-function lpGestureBusy(){ return !!(lpDragState.drag||lpDragState.resize||lpDragState.edgeGrab); }
+/* True even during the short hold: a render or another pointer should not
+   replace the pressed block before we have decided what the gesture is. */
+function lpGestureBusy(){ return !!(lpDragState.drag||lpDragState.resize||lpDragState.edgeGrab||lpDragState.hold); }
+/* Each phase follows just the pointer that started it. Return a teardown so
+   release, Escape, focus loss and changing phases all remove the listeners. */
+function lpDragBindPointer(id, move, end, cancel){
+  const onMove=e=>{ if(e.pointerId===id) move(e); };
+  const onEnd=e=>{ if(e.pointerId===id) end(); };
+  const onCancel=e=>{ if(e.pointerId===id) cancel(); };
+  document.addEventListener('pointermove',onMove,{passive:true});
+  document.addEventListener('pointerup',onEnd);
+  document.addEventListener('pointercancel',onCancel);
+  window.addEventListener('blur',cancel);
+  return ()=>{
+    document.removeEventListener('pointermove',onMove);
+    document.removeEventListener('pointerup',onEnd);
+    document.removeEventListener('pointercancel',onCancel);
+    window.removeEventListener('blur',cancel);
+  };
+}
 function attachEventDrag(el, ev, dayIdx, shift){
-  shift=Number(shift)||0; // 1440 when the block is drawn in the previous column's night tail
-  el.addEventListener('pointerdown', (e)=>{
+  el.addEventListener('pointerdown', e=>{
     if(e.target?.closest?.('.ev-resize-handle')) return; // the edge runs its own gesture (lpBeginEdgeGrab)
-    if(lpGestureBusy()) return;
-    if(e.button!==undefined && e.button!==0) return;
-    const isMouse=(e.pointerType==='mouse');
-    const sx=e.clientX, sy=e.clientY;
-    lpDragState.holdTimer=setTimeout(()=>{ // short long-press lifts the event (touch)
-      lpDragState.holdTimer=null;
-      if(!lpGestureBusy()) lpBeginDrag(e, el, ev, dayIdx, shift);
-    }, CAL_HOLD_ARM_MS);
-    const move=(m)=>{
-      if(lpDragState.drag){ lpQueueDragMove(m); return; }
-      const dx=m.clientX-sx, dy=m.clientY-sy;
-      if(Math.abs(dx)>CAL_DRAG_START_PX||Math.abs(dy)>CAL_DRAG_START_PX){
-        // horizontal grab or any mouse movement picks the event up;
-        // a plain vertical touch keeps scrolling the page instead.
-        // v21.9: a diagonal slide (natural when crossing days) also counts as
-        // a grab as long as the horizontal part nearly keeps up — a clearly
-        // vertical gesture still scrolls.
-        const sideways=Math.abs(dx)>=CAL_DRAG_START_PX && Math.abs(dx)*1.2>=Math.abs(dy);
-        if((isMouse && (Math.abs(dx)>CAL_DRAG_START_PX||Math.abs(dy)>CAL_DRAG_START_PX)) || sideways) lpBeginDrag(m, el, ev, dayIdx, shift);
-        else lpCancelHold();
-      }
+    if(lpGestureBusy() || e.button!==0) return;
+    lpCancelCalScroll();
+    const lift=firstMove=>{
+      cleanup();
+      lpBeginDrag(e, el, ev, dayIdx, shift, firstMove);
     };
-    const up=(u)=>{ cleanup(); if(lpDragState.drag) lpDragEnd(); };
-    const cancel=()=>{ cleanup(); if(lpDragState.drag) lpDragCancel(); };
+    const move=m=>{
+      const dx=m.clientX-e.clientX, dy=m.clientY-e.clientY;
+      if(Math.max(Math.abs(dx),Math.abs(dy))<=CAL_DRAG_START_PX) return;
+      // A mouse drag or a sideways/diagonal touch picks up the event.
+      // A vertical touch before the hold delay keeps scrolling the page.
+      const sideways=Math.abs(dx)>=CAL_DRAG_START_PX && Math.abs(dx)*1.2>=Math.abs(dy);
+      if(e.pointerType==='mouse' || sideways) lift(m);
+      else cleanup();
+    };
     const cleanup=()=>{
-      lpCancelHold();
-      document.removeEventListener('pointermove',move);
-      document.removeEventListener('pointerup',up);
-      document.removeEventListener('pointercancel',cancel);
+      clearTimeout(timer);
+      detach();
+      lpDragState.hold=null;
     };
-    document.addEventListener('pointermove',move,{passive:true});
-    document.addEventListener('pointerup',up);
-    document.addEventListener('pointercancel',cancel);
+    const timer=setTimeout(lift,CAL_HOLD_ARM_MS);
+    const detach=lpDragBindPointer(e.pointerId,move,cleanup,cleanup);
+    lpDragState.hold=cleanup;
   });
 }
-/* Owns the pointer for a move that is already under way: every move feeds the
-   drag, release applies it, pointercancel puts the block back. A press on the
-   body gets these listeners from its own pointerdown closure; an edge press that
-   turned out to be a move (v21.2) never ran that closure, so it binds them here —
-   without this the lifted block would follow the finger and never land. */
-function lpDragBindPointer(){
-  const mv=(m)=>{ if(lpDragState.drag) lpQueueDragMove(m); };
-  const off=()=>{
-    document.removeEventListener('pointermove',mv);
-    document.removeEventListener('pointerup',up);
-    document.removeEventListener('pointercancel',cancel);
-  };
-  const up=()=>{ off(); if(lpDragState.drag) lpDragEnd(); };
-  const cancel=()=>{ off(); if(lpDragState.drag) lpDragCancel(); };
-  document.addEventListener('pointermove',mv,{passive:true});
-  document.addEventListener('pointerup',up);
-  document.addEventListener('pointercancel',cancel);
-}
-function lpBeginDrag(e, el, ev, dayIdx, shift){
+function lpBeginDrag(e, el, ev, dayIdx, shift, firstMove){
   shift=Number(shift)||0;
-  lpCancelHold();
+  const daysWrap=el.closest('.lp-cal-days');
+  if(!daysWrap) return;
   try{ if(navigator.vibrate) navigator.vibrate(12); }catch(_){}
+  // Anchor to the original press, not the move that crossed the drag threshold.
   const rect=el.getBoundingClientRect();
-  const grabY=Math.max(14, Math.min(rect.height-6, e.clientY-rect.top));
+  const scale=lpCalScale(daysWrap.getBoundingClientRect());
+  const w=rect.width/scale, h=rect.height/scale;
+  const originCol=Number(el.parentElement.dataset.day);
+  const originStart=Math.max(CAL_START_HOUR*60,eventStartMinutes(ev)+shift);
   const clone=el.cloneNode(true);
   clone.classList.add('lp-drag-clone');
   clone.classList.remove('lp-dragging-src');
-  clone.style.left='0px';
+  clone.tabIndex=-1;
+  clone.setAttribute('aria-hidden','true');
   clone.style.top='0px';
-  clone.style.width=rect.width+'px';
-  clone.style.height=rect.height+'px';
+  clone.style.width=w+'px';
+  clone.style.height=h+'px';
   document.body.appendChild(clone);
   el.classList.add('lp-dragging-src');
   const ghost=document.createElement('div');
@@ -5258,18 +5319,20 @@ function lpBeginDrag(e, el, ev, dayIdx, shift){
   const ghostLabel=document.createElement('span');
   ghostLabel.className='ev-ghost-time';
   ghost.appendChild(ghostLabel);
-  const daysWrap=document.querySelector('#weekGrid .lp-cal-days');
-  const d={ evRef:ev, el, clone, ghost, ghostLabel, grabY, w:rect.width, dayIdx, shift,
-    curDay:((dayIdx-(shift?1:0))%7+7)%7, curStart:eventStartMinutes(ev)+shift,
+  const d={ evRef:ev, el, clone, ghost, ghostLabel, w, h, dayIdx, originCol, originStart,
+    grabX:e.clientX-rect.left, grabY:e.clientY-rect.top,
+    startX:e.clientX, startY:e.clientY, startScrollY:window.scrollY, scale,
+    curDay:originCol, curStart:originStart,
     moved:false, lastX:e.clientX, lastY:e.clientY, raf:0, firstFrame:true,
     daysWrap, cols:[], colRects:[], vw:window.innerWidth,
     dur:Math.max(15, eventEndMinutes(ev)-eventStartMinutes(ev)),
     lastCol:null, dropCol:-1, ghostLabelTxt:'', fitCache:null, ghostFit:false };
   lpDragState.drag=d;
+  d.cleanup=lpDragBindPointer(e.pointerId,lpQueueDragMove,lpDragEnd,lpDragCancel);
   lpRefreshDragGeom(d);
   document.addEventListener('touchmove', lpBlockScroll, {passive:false});
-  lpDragMove(e);
-  lpAutoscrollStep();
+  lpDragMove(firstMove||e);
+  lpAutoscrollStep(d);
 }
 /* v21.9 — snapshot the column geometry once per drag. Column x-ranges never
    change while a finger is down (only a rotation/resize can move them), so the
@@ -5283,18 +5346,16 @@ function lpRefreshDragGeom(d){
 }
 /* Which day column sits under x? Cached rects only — no layout reads. On the
    1px borders between columns the nearest column wins (so crossing days never
-   flickers to "no target"), and just outside the outer edges the last valid
-   column sticks until the pointer is clearly away (>0.6 of a column). */
+   flickers to "no target"). Near an outside edge the nearest column wins;
+   further away keep the last valid column. */
 function lpColumnAtX(d,x){
   const rs=d.colRects;
   if(!rs.length) return null;
   for(let i=0;i<rs.length;i++){ if(x>=rs[i].left && x<rs[i].right) return i; }
-  const band=rs[0].width*0.6;
-  if(x<rs[0].left) return (rs[0].left-x)<=band ? 0 : (d.lastCol??null);
-  const last=rs[rs.length-1];
-  if(x>=last.right) return (x-last.right)<=band ? rs.length-1 : (d.lastCol??null);
-  let best=d.lastCol??0, bd=Infinity;
-  rs.forEach((r,i)=>{ const dd=x<r.left?r.left-x:x-r.right; if(dd<bd){ bd=dd; best=i; } });
+  // In RTL the first column is the rightmost one. Test distance to the
+  // nearest physical edge without assuming which way the columns run.
+  let best=d.lastCol??null, bd=rs[0].width*0.6;
+  rs.forEach((r,i)=>{ const dd=Math.max(r.left-x,x-r.right); if(dd<=bd){ bd=dd; best=i; } });
   return best;
 }
 /* v21.8 — pointer events can fire several times per frame. Coalesce them into
@@ -5321,17 +5382,15 @@ function lpDragMove(e){
   if(!d.daysWrap){ lpDragCancel(); return; }
   if(typeof e.clientX==='number'){ d.lastX=e.clientX; d.lastY=e.clientY; }
   if(d.vw!==window.innerWidth) lpRefreshDragGeom(d); // rotation / split-screen
-  // GPU-only movement: translate3d instead of left/top, so the lifted card
-  // follows the finger without any layout work on the main thread.
-  const tx=d.lastX-d.w/2, ty=d.lastY-d.grabY;
-  d.clone.style.transform=`translate3d(${tx.toFixed(2)}px,${ty.toFixed(2)}px,0) rotate(1.5deg) scale(1.04)`;
-  // v21.9: hit test against cached column rects — zero layout reads for the
-  // columns; the single daysWrap rect below is the only forced layout per frame.
+  const tx=d.lastX-d.grabX, ty=d.lastY-d.grabY;
+  d.clone.style.transform=`translate3d(${tx}px,${ty}px,0) scale(${d.scale})`;
   const target=lpColumnAtX(d,d.lastX);
-  const daysTop=d.daysWrap.getBoundingClientRect().top;
+  const raw=d.originStart+lpCalDeltaY(d)/CAL_PX_HOUR*60;
   const maxStart=CAL_END_HOUR*60 - Math.min(d.dur,CAL_SPAN_MIN);
-  let min=Math.round(((d.lastY-daysTop-d.grabY)/CAL_PX_HOUR*60 + CAL_START_HOUR*60)/CAL_SNAP_MIN)*CAL_SNAP_MIN;
-  min=Math.max(CAL_START_HOUR*60, Math.min(maxStart, min));
+  // A hold or a sideways move must not round a hand-entered time (e.g. 10:07).
+  const min=Math.abs(raw-d.originStart)<CAL_SNAP_MIN/2 ? d.originStart
+    : Math.max(CAL_START_HOUR*60, Math.min(maxStart, Math.round(raw/CAL_SNAP_MIN)*CAL_SNAP_MIN));
+  const atOrigin=target===d.originCol && min===d.originStart;
   d.curDay=target;
   /* v24.5 — the ghost previews the same «fit into the gap» the drop applies, so
      the block is already the size and position it will land in. Cached per
@@ -5340,16 +5399,16 @@ function lpDragMove(e){
      its exact start, so the ghost shows that same snapped position. */
   const fitKey=`${target}:${min}`;
   if(!d.fitCache||d.fitCache.key!==fitKey){
-    const inactiveHit=(target==null||!d.dur)?null:lpInactivePlacementAt(target,min);
-    d.fitCache={key:fitKey, inactiveHit,
-      value:(target==null||!d.dur)?null:lpFitEventInGap(target,min,d.dur,d.evRef.id)};
+    const check=target!=null && !atOrigin;
+    d.fitCache={key:fitKey, inactiveHit:check?lpInactivePlacementAt(target,min):null,
+      value:check?lpFitEventInGap(target,min,d.dur,d.evRef.id):null};
   }
   const fit=d.fitCache.value;
   const faded=d.fitCache.inactiveHit;
   const shownStart=faded?faded.placement.from:(fit?fit.start:min);
   const shownDur=faded?d.dur:(fit?fit.duration:Math.min(d.dur,CAL_SPAN_MIN));
   d.curStart=shownStart;
-  d.moved=true;
+  if(Math.abs(d.lastX-d.startX)>=CAL_DRAG_START_PX || Math.abs(d.lastY-d.startY)>=CAL_DRAG_START_PX) d.moved=true;
   if(target==null){
     // hide instead of remove/append: re-entering the grid must not rebuild it
     d.ghost.classList.add('lp-ghost-off');
@@ -5384,20 +5443,20 @@ function lpDragMove(e){
     d.ghost.dataset.day=String(target);
     d.ghost.dataset.min=String(shownStart);
     d.ghost.style.top=((shownStart-CAL_START_HOUR*60)/60*CAL_PX_HOUR)+'px';
-    d.ghost.style.height=Math.max(12, shownDur/60*CAL_PX_HOUR-2)+'px';
+    d.ghost.style.height=(atOrigin?d.h:Math.max(10, shownDur/60*CAL_PX_HOUR-2))+'px';
   }
 }
-function lpAutoscrollStep(){
-  const d=lpDragState.drag;
-  if(!d) return;
+function lpAutoscrollStep(d){
+  if(lpDragState.drag!==d) return;
   const delta=lpEdgeScrollDelta(d.lastY,96,24);
-  if(delta){ window.scrollBy(0,delta); lpDragMove({}); }
-  requestAnimationFrame(lpAutoscrollStep);
+  if(d.moved && delta){ window.scrollBy(0,delta); lpDragMove({}); }
+  requestAnimationFrame(()=>lpAutoscrollStep(d));
 }
 function lpDragCleanup(keepClone=false){
   const d=lpDragState.drag;
   document.removeEventListener('touchmove', lpBlockScroll);
   if(d){
+    d.cleanup();
     if(d.raf) cancelAnimationFrame(d.raf);
     if(!keepClone) d.clone.remove();
     d.ghost.remove();
@@ -5414,23 +5473,23 @@ function lpDragCancel(){
 function lpDragEnd(){
   const d=lpDragState.drag;
   if(!d){ lpDragCleanup(); return; }
-  // a ghost that never entered a column has no landing rectangle
-  const destination=(d.curDay==null||!d.ghost.isConnected)?null:d.ghost.getBoundingClientRect();
-  const shouldLand=d.moved&&destination;
-  lpDragCleanup(!!shouldLand);
-  if(d.moved) lpDragState.suppressClickUntil=Date.now()+600; // swallow the trailing click
-  if(!shouldLand){ d.clone.remove(); return; }
-  // Let the lifted card glide into the snapped slot instead of disappearing.
-  // GPU-only: one translate/scale transform, no left/top/width/height layout.
+  // A quick release can precede the final queued frame. Measure the actual
+  // snapped target, not an intermediate frame of the ghost's CSS transition.
+  if(d.raf){ cancelAnimationFrame(d.raf); d.raf=0; lpDragMove({}); }
+  d.ghost.style.transition='none';
+  const land=d.moved && d.curDay!=null && d.ghost.isConnected;
+  const destination=land ? d.ghost.getBoundingClientRect() : null;
+  lpDragCleanup(land);
+  lpDragState.suppressClickUntil=Date.now()+600; // a lifted block is not a tap
+  if(!land) return;
+  // Like the lift, the landing is absolute from the viewport's top-left.
   requestAnimationFrame(()=>{
-    const cur=d.clone.getBoundingClientRect();
-    const sx=destination.width/cur.width, sy=destination.height/cur.height;
     d.clone.classList.add('lp-drag-landing');
-    d.clone.style.transform=`translate3d(${(destination.left-cur.left).toFixed(2)}px,${(destination.top-cur.top).toFixed(2)}px,0) rotate(0) scale(${sx.toFixed(4)},${sy.toFixed(4)})`;
+    d.clone.style.transform=`translate3d(${destination.left}px,${destination.top}px,0) scale(${destination.width/d.w},${destination.height/d.h})`;
     d.clone.style.opacity='0';
   });
   setTimeout(()=>d.clone.remove(),240);
-  lpApplyEventDrag(d.evRef, d.dayIdx, d.curDay, d.curStart);
+  if(d.curDay!==d.originCol || d.curStart!==d.originStart) lpApplyEventDrag(d.evRef, d.dayIdx, d.curDay, d.curStart);
 }
 function lpRelocateEventOccurrence(ev,fromDay,toDay,startMin,endMin){
   const days=eventDays(ev);
@@ -5716,7 +5775,7 @@ function attachEventResize(el, ev, dayIdx, shift, gridFrom, gridTo){
    another gesture while one is still being judged, and Escape drops it. */
 function lpBeginEdgeGrab(e, el, ev, dayIdx, shift, edge, gridFrom, gridTo){
   if(lpGestureBusy()) return;
-  lpCancelHold();
+  lpCancelCalScroll();
   const fine=(e.pointerType==='mouse');
   const sx=e.clientX, sy=e.clientY;
   const g={ el, ev, dayIdx, shift:Number(shift)||0, edge,
@@ -5747,16 +5806,8 @@ function lpBeginEdgeGrab(e, el, ev, dayIdx, shift, edge, gridFrom, gridTo){
     // touch: any real movement off the edge is a move, never a resize
     if(Math.abs(dx)>=CAL_EDGE_MOVE_PX || Math.abs(dy)>=CAL_EDGE_MOVE_PX) lpEdgeGrabToMove(g, m);
   };
-  const up=()=>lpEdgeGrabCleanup(g);
-  const cancel=()=>lpEdgeGrabCleanup(g);
-  g.detach=()=>{
-    document.removeEventListener('pointermove',move);
-    document.removeEventListener('pointerup',up);
-    document.removeEventListener('pointercancel',cancel);
-  };
-  document.addEventListener('pointermove',move,{passive:true});
-  document.addEventListener('pointerup',up);
-  document.addEventListener('pointercancel',cancel);
+  const release=()=>lpEdgeGrabCleanup(g);
+  g.detach=lpDragBindPointer(e.pointerId,move,release,release);
 }
 function lpEdgeGrabCleanup(g){
   if(!g||g.done) return;
@@ -5778,11 +5829,9 @@ function lpEdgeGrabToMove(g, m){
   if(g.done) return;
   lpEdgeGrabCleanup(g);
   if(lpDragState.drag||lpDragState.resize) return;
-  lpBeginDrag(m||g.downEvent, g.el, g.ev, g.dayIdx, g.shift); // also feeds the first move
-  lpDragBindPointer();
+  lpBeginDrag(g.downEvent, g.el, g.ev, g.dayIdx, g.shift, m);
 }
 function lpBeginResize(e, el, ev, dayIdx, shift, edge, gridFrom, gridTo){
-  lpCancelHold();
   const col=el.parentElement;
   if(!col) return;
   const tip=document.createElement('div');
@@ -5798,7 +5847,8 @@ function lpBeginResize(e, el, ev, dayIdx, shift, edge, gridFrom, gridTo){
   const r={ evRef:ev, el, col, tip, guide, dayIdx, shift:Number(shift)||0, edge,
     origStart:eventStartMinutes(ev), origEnd:eventEndMinutes(ev),
     origFrom:Number(gridFrom), origTo:Number(gridTo), curFrom:Number(gridFrom), curTo:Number(gridTo),
-    startY:e.clientY, moved:false, lastX:e.clientX, lastY:e.clientY,
+    startY:e.clientY, startScrollY:window.scrollY, scale:lpCalScale(col.getBoundingClientRect()),
+    moved:false, lastX:e.clientX, lastY:e.clientY,
     lastSnap:edge==='start'?Number(gridFrom):Number(gridTo), conflict:null,
     raf:0, firstFrame:true };
   lpDragState.resize=r;
@@ -5812,27 +5862,14 @@ function lpBeginResize(e, el, ev, dayIdx, shift, edge, gridFrom, gridTo){
     if(r.firstFrame){ r.firstFrame=false; lpResizeMove({}); return; }
     r.raf=requestAnimationFrame(()=>{ r.raf=0; if(lpDragState.resize===r) lpResizeMove({}); });
   };
-  const move=(m)=>queueResizeMove(m);
-  const up=()=>{ cleanup(); lpResizeEnd(); };
-  const cancel=()=>{ cleanup(); lpResizeCancel(); };
-  const cleanup=()=>{
-    // r.raf is intentionally left alone here: lpResizeEnd flushes the last
-    // queued frame before reading the times; lpResizeCleanup cancels it.
-    document.removeEventListener('pointermove',move);
-    document.removeEventListener('pointerup',up);
-    document.removeEventListener('pointercancel',cancel);
-  };
-  r.cleanup=cleanup;
-  document.addEventListener('pointermove',move,{passive:true});
-  document.addEventListener('pointerup',up);
-  document.addEventListener('pointercancel',cancel);
+  r.cleanup=lpDragBindPointer(e.pointerId,queueResizeMove,lpResizeEnd,lpResizeCancel);
   lpResizeMove(e);
   lpResizeAutoscrollStep(r);
 }
 function lpResizeMove(e){
   const r=lpDragState.resize; if(!r) return;
   if(typeof e.clientX==='number'){ r.lastX=e.clientX; r.lastY=e.clientY; }
-  const deltaY=r.lastY-r.startY;
+  const deltaY=lpCalDeltaY(r);
   if(Math.abs(deltaY)<CAL_RESIZE_INTENT_PX){
     // Tapping or brushing the edge must never change a time. The visible
     // handle itself is deliberately tiny, so require a real drag gesture.
@@ -5875,14 +5912,16 @@ function lpResizeMove(e){
 function lpResizeAutoscrollStep(r){
   if(lpDragState.resize!==r) return;
   const delta=lpEdgeScrollDelta(r.lastY,90,22);
-  if(delta){ window.scrollBy(0,delta); lpResizeMove({}); }
+  if(r.moved && delta){ window.scrollBy(0,delta); lpResizeMove({}); }
   requestAnimationFrame(()=>lpResizeAutoscrollStep(r));
 }
 function lpResizeCleanup(){
   const r=lpDragState.resize;
   document.removeEventListener('touchmove', lpBlockScroll);
   if(r){
+    r.cleanup();
     if(r.raf){ cancelAnimationFrame(r.raf); r.raf=0; }
+    if(r.moved) lpCalRenderSig=''; // undo the live preview even on Escape or a blocked drop
     r.tip.remove();
     r.guide.remove();
     r.el.classList.remove('lp-resizing','lp-resize-blocked','lp-edge-armed');
@@ -5971,7 +6010,9 @@ function lpApplyEventResize(evRef, dayIdx, shift, gridFrom, gridTo, edge){
 /* Escape drops whatever calendar gesture is in flight — including an edge that
    has been grabbed but not yet judged — and puts the block back as it was. */
 document.addEventListener('keydown', e=>{
-  if(e.key!=='Escape') return;
+  if(e.key!=='Escape' || !lpGestureBusy()) return;
+  lpDragState.suppressClickUntil=Date.now()+600;
+  if(lpDragState.hold){ lpDragState.hold(); return; }
   if(lpDragState.drag){ e.preventDefault(); lpDragCancel(); return; }
   if(lpDragState.resize){ e.preventDefault(); lpResizeCancel(); return; }
   if(lpDragState.edgeGrab){ lpEdgeGrabCleanup(lpDragState.edgeGrab); }
@@ -6040,7 +6081,9 @@ function lpCalendarSig(){
       eventDays(e).join(','),e.cat||'',e.color||'',e.difficulty||'',
       lpEventActive(e)?'1':'0',e.reminder?'1':'0'].join(':')).join('|')
       + '#' + (document.documentElement.getAttribute('data-theme')||'')
-      + '#' + window.innerWidth + '#' + document.documentElement.classList.contains('lp-phone');
+      + '#' + window.innerWidth + '#' + document.documentElement.classList.contains('lp-phone')
+      + '#' + document.documentElement.style.getPropertyValue('--lp-ui-scale')
+      + '#' + document.documentElement.style.getPropertyValue('--lp-font-scale');
   }catch(_){ return ''; } // never let the guard break a render
 }
 function renderCalendar(){
@@ -6696,7 +6739,7 @@ applyCrisisTheme(DB.crisis.active);
 checkCriticalCrisis();
 
 /* ============ APP UPDATE CHECK ============ */
-const LP_APP_VERSION='24.18';
+const LP_APP_VERSION='24.19';
 let lpUpdateShown=false;
 function showLifePlannerUpdate(v){
   if(lpUpdateShown)return;
