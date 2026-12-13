@@ -1,4 +1,4 @@
-/** Motivational quotes (500 unique, 100 per mood) & no-repeat deck tests. */
+/** Motivational quotes (1000 unique, 200 per mood) & no-repeat deck tests. */
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import http from 'node:http';
@@ -25,16 +25,16 @@ const globalUnique = new Set();
 for (const mood of expectedMoods) {
   const list = api.QUOTES[mood];
   assert.ok(Array.isArray(list), `${mood} must be an array`);
-  assert.equal(list.length, 100, `${mood} must have exactly 100 quotes`);
+  assert.equal(list.length, 200, `${mood} must have exactly 200 quotes`);
   const moodSet = new Set(list.map(q => q.trim()));
-  assert.equal(moodSet.size, 100, `${mood} must have 100 unique quotes`);
+  assert.equal(moodSet.size, 200, `${mood} must have 200 unique quotes`);
   for (const q of list) {
     assert.ok(q.length >= 25, `quote too short in ${mood}: ${q}`);
     globalUnique.add(q);
   }
 }
-assert.equal(globalUnique.size, 500, 'all 500 quotes across all 5 moods must be globally unique');
-ok('5 moods × 100 quotes = 500 globally unique Persian quotes');
+assert.equal(globalUnique.size, 1000, 'all 1000 quotes across all 5 moods must be globally unique');
+ok('5 moods × 200 quotes = 1000 globally unique Persian quotes');
 
 const legacySnippets = [
   'هیچ‌کس قرار نیست بیاد زندگیت رو برات بسازه. خودت بلند شو و بسازش. ⚡',
@@ -56,14 +56,14 @@ for (const oldQ of legacySnippets) {
 assert.ok(!coreJs.includes('const MOTIVATION_QUOTES'), 'core.js no longer hardcodes MOTIVATION_QUOTES');
 ok('all legacy dashboard motivational quotes are completely removed');
 
-/* ---------- 2. Shuffled deck guarantees (0 repeats in 100 + 20-card boundary guard) ---------- */
+/* ---------- 2. Shuffled deck guarantees (0 repeats in 200 + 60-card boundary guard) ---------- */
 const store = { mood: 'strict', custom: '' };
 for (const mood of expectedMoods) {
   const seenCycle1 = new Set();
   const order1 = [];
   let r = api.getQuoteForDay(store, mood, '2026-12-10');
   assert.equal(r.position, 1);
-  assert.equal(r.total, 100);
+  assert.equal(r.total, 200);
   seenCycle1.add(r.text);
   order1.push(r.index);
 
@@ -73,28 +73,28 @@ for (const mood of expectedMoods) {
   assert.equal(repeatSameDay.position, 1);
   assert.equal(repeatSameDay.mutated, false);
 
-  for (let step = 2; step <= 100; step++) {
+  for (let step = 2; step <= 200; step++) {
     r = api.nextQuote(store, mood, '2026-12-10');
     assert.equal(r.position, step);
-    assert.ok(!seenCycle1.has(r.text), `repeat inside first 100 for ${mood} at step ${step}`);
+    assert.ok(!seenCycle1.has(r.text), `repeat inside first 200 for ${mood} at step ${step}`);
     seenCycle1.add(r.text);
     order1.push(r.index);
   }
-  assert.equal(seenCycle1.size, 100);
+  assert.equal(seenCycle1.size, 200);
 
-  // Crossing into cycle 2: none of the last 20 shown cards may appear in the first 20 of cycle 2
-  const tail20 = new Set(order1.slice(-20));
+  // Crossing into cycle 2: none of the last 60 shown cards may appear in the first 60 of cycle 2
+  const tail60 = new Set(order1.slice(-60));
   const seenCycle2 = new Set();
-  for (let step = 1; step <= 20; step++) {
+  for (let step = 1; step <= 60; step++) {
     r = api.nextQuote(store, mood, '2026-12-10');
     assert.equal(r.cycle, 2);
     assert.equal(r.position, step);
-    assert.ok(!tail20.has(r.index), `boundary repeat in ${mood} at cycle 2 pos ${step}`);
+    assert.ok(!tail60.has(r.index), `boundary repeat in ${mood} at cycle 2 pos ${step}`);
     assert.ok(!seenCycle2.has(r.index), `duplicate in cycle 2 for ${mood}`);
     seenCycle2.add(r.index);
   }
 }
-ok('every mood delivers all 100 unique quotes with zero repeats and a 20-card cycle-boundary guard');
+ok('every mood delivers all 200 unique quotes with zero repeats and a 60-card cycle-boundary guard');
 
 /* ---------- 3. Independent mood positions, daily auto-advance & corrupt-deck healing ---------- */
 const dailyStore = { mood: 'strict', custom: '' };
@@ -123,9 +123,20 @@ assert.notEqual(d2Strict.text, d1Strict.text);
 dailyStore.decks.focus = { order: [0, 0, 1], pos: 999, lastDay: '2026-12-10' };
 const healed = api.getQuoteForDay(dailyStore, 'focus', '2026-12-10');
 assert.equal(healed.position, 1);
-assert.equal(healed.total, 100);
-assert.ok(api.isValidDeck(dailyStore.decks.focus, 100));
+assert.equal(healed.total, 200);
+assert.ok(api.isValidDeck(dailyStore.decks.focus, 200));
 ok('mood decks stay independent, auto-advance on new days, and self-heal corrupt data');
+
+// A legacy deck must retain its visible quote and all remaining old cards.
+const oldOrder = Array.from({length: 100}, (_, i) => i);
+const oldStore = { mood:'strict', custom:'', decks:{strict:{order:oldOrder.slice(), pos:42, lastDay:'2026-12-10', cycle:1, recent:[40,41]}}};
+const migrated = api.getQuoteForDay(oldStore, 'strict', '2026-12-10');
+assert.equal(migrated.index, 42);
+assert.equal(migrated.mutated, true);
+assert.deepEqual(Array.from(oldStore.decks.strict.order.slice(0,100)), oldOrder);
+assert.equal(new Set(oldStore.decks.strict.order).size, 200);
+assert.equal(api.nextQuote(oldStore, 'strict', '2026-12-10').index, 43);
+ok('legacy 100-card decks migrate without losing the current quote or unseen cards');
 
 /* ---------- 4. Asset wiring & offline precache ---------- */
 const indexHtml = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8');
@@ -173,14 +184,14 @@ try {
     text: document.getElementById('motivationText').textContent,
     mood: document.getElementById('motivationCard').dataset.mood,
     icon: document.getElementById('motivationIcon').textContent,
-    counter: document.getElementById('motivationCounter').textContent,
+    counterAbsent: !document.getElementById('motivationCounter'),
     inPool: MOTIVATION_QUOTES.energize.includes(document.getElementById('motivationText').textContent),
   }));
   assert.equal(initial.mood, 'energize');
   assert.equal(initial.icon, '⚡');
-  assert.equal(initial.counter, '۱ / ۱۰۰');
+  assert.ok(initial.counterAbsent);
   assert.ok(initial.inPool);
-  ok('dashboard renders initial energize quote with icon and ۱ / ۱۰۰ counter');
+  ok('dashboard renders initial energize quote with icon and no counter');
 
   // Switch to strict mood via UI picker and click ↻ 10 times — all distinct strict quotes
   await page.click('.motivation-mood-toggle');
@@ -190,12 +201,12 @@ try {
     text: document.getElementById('motivationText').textContent,
     mood: document.getElementById('motivationCard').dataset.mood,
     icon: document.getElementById('motivationIcon').textContent,
-    counter: document.getElementById('motivationCounter').textContent,
+    counterAbsent: !document.getElementById('motivationCounter'),
     inPool: MOTIVATION_QUOTES.strict.includes(document.getElementById('motivationText').textContent),
   }));
   assert.equal(firstStrict.mood, 'strict');
   assert.equal(firstStrict.icon, '🔥');
-  assert.equal(firstStrict.counter, '۱ / ۱۰۰');
+  assert.ok(firstStrict.counterAbsent);
   assert.ok(firstStrict.inPool);
   strictSeen.add(firstStrict.text);
 
@@ -206,8 +217,7 @@ try {
     assert.ok(!strictSeen.has(txt), `strict repeat at click ${i}`);
     strictSeen.add(txt);
   }
-  const counterAt10 = await page.evaluate(() => document.getElementById('motivationCounter').textContent);
-  assert.equal(counterAt10, '۱۰ / ۱۰۰');
+  assert.equal(await page.$('#motivationCounter'), null);
 
   // Reloading keeps the exact same strict quote & position (10 / 100)
   const quoteBeforeReload = await page.evaluate(() => document.getElementById('motivationText').textContent);
@@ -219,11 +229,11 @@ try {
   const afterReload = await page.evaluate(() => ({
     text: document.getElementById('motivationText').textContent,
     mood: document.getElementById('motivationCard').dataset.mood,
-    counter: document.getElementById('motivationCounter').textContent,
+    counterAbsent: !document.getElementById('motivationCounter'),
   }));
   assert.equal(afterReload.mood, 'strict');
   assert.equal(afterReload.text, quoteBeforeReload);
-  assert.equal(afterReload.counter, '۱۰ / ۱۰۰');
+  assert.ok(afterReload.counterAbsent);
   ok('strict mood switching, next-quote clicks, and reload persistence all work in Chromium');
 
   // Custom message hides counter/next button and restores deck cleanly on reset
@@ -236,13 +246,13 @@ try {
     text: document.getElementById('motivationText').textContent,
     mood: document.getElementById('motivationCard').dataset.mood,
     icon: document.getElementById('motivationIcon').textContent,
-    counterHidden: document.getElementById('motivationCounter').style.display === 'none',
+    counterAbsent: !document.getElementById('motivationCounter'),
     nextHidden: document.getElementById('motivationNextBtn').style.display === 'none',
   }));
   assert.equal(customState.text, 'امروز فقط اجرا.');
   assert.equal(customState.mood, 'custom');
   assert.equal(customState.icon, '💬');
-  assert.ok(customState.counterHidden && customState.nextHidden);
+  assert.ok(customState.counterAbsent && customState.nextHidden);
 
   await page.click('.motivation-mood-toggle');
   await page.click('#moodPicker button');
@@ -251,11 +261,11 @@ try {
   const restored = await page.evaluate(() => ({
     text: document.getElementById('motivationText').textContent,
     mood: document.getElementById('motivationCard').dataset.mood,
-    counter: document.getElementById('motivationCounter').textContent,
+    counterAbsent: !document.getElementById('motivationCounter'),
   }));
   assert.equal(restored.mood, 'strict');
   assert.equal(restored.text, quoteBeforeReload);
-  assert.equal(restored.counter, '۱۰ / ۱۰۰');
+  assert.ok(restored.counterAbsent);
   ok('custom message overrides the card cleanly and resets right back to the saved deck slot');
 
   assert.deepEqual(errors, [], `unexpected browser errors: ${errors.join('; ')}`);
