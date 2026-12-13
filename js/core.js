@@ -1313,14 +1313,12 @@ function renderMotivation(opts){
   const card = document.getElementById('motivationCard');
   const iconEl = document.getElementById('motivationIcon');
   const labelEl = document.getElementById('motivationMoodLabel');
-  const counterEl = document.getElementById('motivationCounter');
   const nextBtn = document.getElementById('motivationNextBtn');
   if(custom){
     q.textContent = custom;
     if(labelEl) labelEl.textContent = '💬 سفارشی';
     if(iconEl) iconEl.textContent = '💬';
     if(card) card.dataset.mood = 'custom';
-    if(counterEl) counterEl.style.display = 'none';
     if(nextBtn) nextBtn.style.display = 'none';
   } else {
     const state = pickDailyQuoteState(mood);
@@ -1328,13 +1326,6 @@ function renderMotivation(opts){
     if(labelEl) labelEl.textContent = `${meta.icon} ${meta.label}`;
     if(iconEl) iconEl.textContent = meta.icon;
     if(card) card.dataset.mood = mood;
-    if(counterEl){
-      const isEn = document.documentElement.getAttribute('data-lang') === 'en';
-      counterEl.textContent = isEn
-        ? `${state.position} / ${state.total}`
-        : `${toFaDigits(String(state.position))} / ${toFaDigits(String(state.total))}`;
-      counterEl.style.display = '';
-    }
     if(nextBtn) nextBtn.style.display = '';
   }
   if(opts && opts.animate) animateMotivationSwap();
@@ -1386,57 +1377,212 @@ const QUEST_TIERS = {
 };
 const QUEST_POOL = {
   easy:[
-    {id:'e1', icon:'🥤', text:'یک لیوان آب بنوش.', durationMin:10},
-    {id:'e2', icon:'🚶', text:'۳ دقیقه راه برو.', durationMin:10},
-    {id:'e3', icon:'👀', text:'۲۰ ثانیه به نقطه‌ای دور نگاه کن و به چشمت استراحت بده.', durationMin:10},
-    {id:'e4', icon:'🧹', text:'میز کارت را ۲ دقیقه مرتب کن.', durationMin:10},
-    {id:'e5', icon:'🌬️', text:'۵ نفس عمیق و آرام بکش.', durationMin:10},
-    {id:'e6', icon:'🎵', text:'یک آهنگ آرامش‌بخش گوش بده.', durationMin:10},
-    {id:'e7', icon:'🗑️', text:'یک وسیله یا زباله اضافه را از اتاقت جمع کن.', durationMin:10},
-    {id:'e8', icon:'💧', text:'صورتت را با آب بشور یا کمی آب به دست و صورتت بزن.', durationMin:10},
-    {id:'e9', icon:'🍎', text:'یک میان‌وعده سالم بخور (مثل میوه یا مغزها).', durationMin:15},
-    {id:'e10', icon:'🌞', text:'اگر امکانش هست ۲ دقیقه کنار پنجره یا در هوای آزاد باش.', durationMin:10},
-    {id:'e11', icon:'🎯', text:'یک کار کمتر از ۲ دقیقه‌ای را همین الان کامل کن.', durationMin:10},
-    {id:'e12', icon:'🧹', text:'یک کشو یا بخش کوچیک از اتاقت رو مرتب کن.', durationMin:15},
-    {id:'e13', icon:'💡', text:'یک ایده‌ای که مدت‌ها تو ذهنت بوده رو یادداشت کن.', durationMin:10},
-    {id:'e14', icon:'🎒', text:'کیف یا میزت رو برای فردا آماده کن.', durationMin:15},
-    {id:'e15', icon:'🌱', text:'به یک گیاه رسیدگی کن یا اگر نداری، چند دقیقه کنار پنجره باش.', durationMin:10},
-    {id:'e16', icon:'🌙', text:'قبل از اینکه Quest بعدی بیاد، یک دقیقه هیچ کاری نکن و فقط به محیط اطرافت توجه کن.', durationMin:10},
-    {id:'e17', icon:'🧠', text:'یک چیز جدید که امروز یاد گرفتی رو در یک جمله ثبت کن.', durationMin:12},
-    {id:'e18', icon:'🚶', text:'یه دور کوتاه توی خونه راه برو.', durationMin:10},
-    {id:'e19', icon:'🧹', text:'۵ دقیقه اتاقت رو مرتب کن.', durationMin:15},
-    {id:'e20', icon:'📺', text:'یک قسمت کوتاه یا چند دقیقه تلویزیون ببین.', durationMin:15},
-    {id:'e21', icon:'😌', text:'۵ دقیقه استراحت واقعی داشته باش؛ بدون گوشی.', durationMin:12},
-
+    {id:"new-easy-1", icon:"🔎", text:"یک وسیله دوروبرت را انتخاب کن و کاربرد کمتر شناخته‌شده‌اش را پیدا کن.", durationMin:12},
+    {id:"new-easy-2", icon:"📝", text:"یک سؤال کنجکاوانه که مدت‌ها در ذهنت مانده یادداشت کن.", durationMin:12},
+    {id:"new-easy-3", icon:"🧭", text:"مهم‌ترین تصمیم کوچک امروزت را روی کاغذ بنویس.", durationMin:12},
+    {id:"new-easy-4", icon:"📚", text:"عنوان کتابی را که دوست داری بعداً بخوانی به فهرستت اضافه کن.", durationMin:12},
+    {id:"new-easy-5", icon:"✉️", text:"برای کسی که به یادت بوده یک پیام کوتاه و صمیمی بفرست.", durationMin:12},
+    {id:"new-easy-6", icon:"🌿", text:"از پنجره سه جزئیات طبیعت یا آسمان را با دقت تماشا کن.", durationMin:12},
+    {id:"new-easy-7", icon:"🎨", text:"با سه خط و یک شکل، حال امروزت را روی کاغذ بکش.", durationMin:12},
+    {id:"new-easy-8", icon:"🎧", text:"به یک قطعه موسیقی گوش بده و سازهایی را که می‌شنوی تشخیص بده.", durationMin:12},
+    {id:"new-easy-9", icon:"🗂️", text:"یک فایل مهم را به پوشه‌ای منتقل کن که بعداً راحت پیدایش کنی.", durationMin:12},
+    {id:"new-easy-10", icon:"🪑", text:"جای نشستن و ارتفاع صفحه‌نمایشت را برای راحتی تنظیم کن.", durationMin:12},
+    {id:"new-easy-11", icon:"🔕", text:"یک اعلان غیرضروری را برای همیشه غیرفعال کن.", durationMin:12},
+    {id:"new-easy-12", icon:"🧩", text:"یک معمای کوتاه پیدا کن و پیش از دیدن جواب درباره‌اش فکر کن.", durationMin:12},
+    {id:"new-easy-13", icon:"📸", text:"از یک جزئیات جالب در اطرافت عکس بگیر.", durationMin:12},
+    {id:"new-easy-14", icon:"💡", text:"یک کاربرد تازه برای وسیله‌ای معمولی پیشنهاد بده.", durationMin:12},
+    {id:"new-easy-15", icon:"🧹", text:"سطح کوچکی را که هر روز از آن استفاده می‌کنی تمیز کن.", durationMin:12},
+    {id:"new-easy-16", icon:"📅", text:"زمان قرار بعدی‌ات را چک کن تا چیزی غافلگیرت نکند.", durationMin:12},
+    {id:"new-easy-17", icon:"🖊️", text:"یک جمله بنویس که دوست داری امروز به خودت یادآوری کنی.", durationMin:12},
+    {id:"new-easy-18", icon:"🧴", text:"وسایل بهداشتی موردنیازت را بررسی کن و کمبودها را یادداشت کن.", durationMin:12},
+    {id:"new-easy-19", icon:"🌬️", text:"چند نفس راحت بکش و شانه‌هایت را آگاهانه رها کن.", durationMin:12},
+    {id:"new-easy-20", icon:"👀", text:"برای لحظه‌ای از صفحه فاصله بگیر و به دوردست نگاه کن.", durationMin:12},
+    {id:"new-easy-21", icon:"🍵", text:"یک نوشیدنی دلخواه آماده کن و چند دقیقه با توجه بنوش.", durationMin:12},
+    {id:"new-easy-22", icon:"🎒", text:"یک وسیله ضروری را در جایی بگذار که موقع خروج دنبالش نگردی.", durationMin:12},
+    {id:"new-easy-23", icon:"🗑️", text:"یک برگه بی‌استفاده را بازیافت کن یا زباله‌ای را سر جایش بگذار.", durationMin:12},
+    {id:"new-easy-24", icon:"📖", text:"یک واژه تازه یاد بگیر و با آن جمله بساز.", durationMin:12},
+    {id:"new-easy-25", icon:"🕯️", text:"یک گوشه از محیطت را برای چند دقیقه دلپذیرتر کن.", durationMin:12},
+    {id:"new-easy-26", icon:"🧠", text:"یک موفقیت کوچک اخیر را به یاد بیاور و دلیلش را بنویس.", durationMin:12},
+    {id:"new-easy-27", icon:"📌", text:"یک فکر مزاحم را روی کاغذ پارک کن تا بعداً سراغش بروی.", durationMin:12},
+    {id:"new-easy-28", icon:"🔑", text:"جای کلید یا وسیله‌ای که زیاد گم می‌کنی را مشخص کن.", durationMin:12},
+    {id:"new-easy-29", icon:"🖼️", text:"به یک تصویر یا اثر هنری نگاه کن و یک جزئیات تازه پیدا کن.", durationMin:12},
+    {id:"new-easy-30", icon:"🤝", text:"از کسی بابت کمک مشخصی که کرده تشکر کن؛ اگر نشد برایش یادداشت بنویس.", durationMin:12},
+    {id:"new-easy-31", icon:"🧭", text:"برای یک کار عقب‌افتاده فقط قدم اول را مشخص کن.", durationMin:12},
+    {id:"new-easy-32", icon:"📱", text:"برنامه‌ای را که دیگر استفاده نمی‌کنی از صفحه اصلی بردار.", durationMin:12},
+    {id:"new-easy-33", icon:"🌤️", text:"اگر می‌توانی پرده را کنار بزن و چند لحظه نور روز را ببین.", durationMin:12},
+    {id:"new-easy-34", icon:"🎼", text:"نام آهنگی را که به تو انرژی می‌دهد جایی ذخیره کن.", durationMin:12},
+    {id:"new-easy-35", icon:"🧾", text:"یک رسید یا مدرک پراکنده را در جای مناسب بگذار.", durationMin:12},
+    {id:"new-easy-36", icon:"💬", text:"برای درخواست کمک احتمالی یک جمله روشن آماده کن.", durationMin:12},
+    {id:"new-easy-37", icon:"🪴", text:"به گیاهت نگاه کن؛ اگر گیاه نداری از منظره سبزی لذت ببر.", durationMin:12},
+    {id:"new-easy-38", icon:"🧘", text:"چند لحظه به تماس پاهایت با زمین و وضعیت بدنت توجه کن.", durationMin:12},
+    {id:"new-easy-39", icon:"🗺️", text:"نام شهری که دوست داری بشناسی را بنویس و روی نقشه پیدایش کن.", durationMin:12},
+    {id:"new-easy-40", icon:"🛠️", text:"وسیله کوچکی را که سر جای خودش نیست به جای درست برگردان.", durationMin:12},
+    {id:"new-easy-41", icon:"🔤", text:"برای یک مفهوم آشنا یک مترادف یا عبارت دقیق‌تر پیدا کن.", durationMin:12},
+    {id:"new-easy-42", icon:"📍", text:"یک محل کاربردی نزدیک خانه یا محل کارت را روی نقشه ذخیره کن.", durationMin:12},
+    {id:"new-easy-43", icon:"🎯", text:"از فهرست کارت یک مورد غیرضروری را خط بزن.", durationMin:12},
+    {id:"new-easy-44", icon:"🧺", text:"یک لباس را که بیرون مانده مرتب تا کن یا سر جایش بگذار.", durationMin:12},
+    {id:"new-easy-45", icon:"🧪", text:"یک فرض ساده درباره مشکلی که داری بنویس؛ فعلاً لازم نیست حلش کنی.", durationMin:12},
+    {id:"new-easy-46", icon:"🌱", text:"یک کاری را که قبلاً بلد نبودی و حالا بلدی به خودت یادآوری کن.", durationMin:12},
+    {id:"new-easy-47", icon:"🗓️", text:"یک بازه کوتاه برای استراحت امروزت کنار بگذار.", durationMin:12},
+    {id:"new-easy-48", icon:"🔖", text:"صفحه مفیدی را که باز گذاشته‌ای نشانک کن و تبش را ببند.", durationMin:12},
+    {id:"new-easy-49", icon:"🎁", text:"یک ایده کم‌هزینه برای خوشحال کردن کسی یادداشت کن.", durationMin:12},
+    {id:"new-easy-50", icon:"🪟", text:"یک دقیقه به صداهای اطرافت گوش بده و سه صدای متفاوت را تشخیص بده.", durationMin:12},
   ],
   normal:[
-    {id:'n1', icon:'🤸', text:'۱۰ حرکت کششی انجام بده.', durationMin:15},
-    {id:'n2', icon:'📖', text:'۲ صفحه کتاب بخوان.', durationMin:15},
-    {id:'n3', icon:'📝', text:'یک جمله درباره هدفت امروز بنویس.', durationMin:15},
-    {id:'n4', icon:'📵', text:'۵ دقیقه گوشی را کنار بگذار.', durationMin:15},
-    {id:'n5', icon:'😄', text:'به یک اتفاق خوب امروز فکر کن و ثبتش کن.', durationMin:15},
-    {id:'n6', icon:'📚', text:'۵ دقیقه روی مهم‌ترین کارت تمرکز کن.', durationMin:20},
-    {id:'n7', icon:'🎮', text:'اگر در دسترسه، ۱۰ دقیقه با کنسول یا کامپیوتر سرگرم شو.', durationMin:25},
-    {id:'n8', icon:'🏃', text:'۵ دقیقه فعالیت ورزشی سبک انجام بده؛ مثل اسکات، کشش یا راه رفتن تند.', durationMin:20},
-    {id:'n9', icon:'📝', text:'برای یکی از ویدیوهای آینده‌ات یک سناریوی کوتاه بنویس.', durationMin:25},
-    {id:'n10', icon:'📚', text:'۱۰ دقیقه مطالعه کن.', durationMin:25},
-    {id:'n11', icon:'🎲', text:'۱۰ دقیقه یک سرگرمی غیرموبایلی انجام بده؛ مثل کتاب، نقاشی یا بازی رومیزی.', durationMin:25},
-
-    {id:'n12', icon:'🧘', text:'۲ دقیقه مدیتیشن یا آرام‌سازی انجام بده.', durationMin:15},
-    {id:'n13', icon:'📱', text:'۱۰ دقیقه نوتیفیکیشن‌های غیرضروری گوشیت رو خاموش کن.', durationMin:20},
-    {id:'n14', icon:'🖥️', text:'یک فایل، عکس یا برنامه‌ای که دیگه لازم نداری رو مرتب یا حذف کن.', durationMin:15},
-    {id:'n15', icon:'🧩', text:'۵ دقیقه یک معما، پازل، سودوکو یا بازی فکری انجام بده.', durationMin:20},
-    {id:'n16', icon:'🎯', text:'کوچک‌ترین کاری که امروز عقب انداختی رو همین الان انجام بده.', durationMin:20},
+    {id:"new-normal-1", icon:"🧭", text:"سه کار امروز را مرور کن و یکی را آگاهانه به فردا یا زمان مناسب‌تری منتقل کن.", durationMin:25},
+    {id:"new-normal-2", icon:"📝", text:"برای یک تصمیم پیش رو دو مزیت و دو محدودیت بنویس.", durationMin:25},
+    {id:"new-normal-3", icon:"📚", text:"یک مقاله کوتاه بخوان و نکته اصلی‌اش را با زبان خودت خلاصه کن.", durationMin:25},
+    {id:"new-normal-4", icon:"🎨", text:"یک شیء نزدیکت را بدون پاک‌کن در چند دقیقه طراحی کن.", durationMin:25},
+    {id:"new-normal-5", icon:"🤝", text:"به کسی پیام بده و یک سؤال واقعی درباره حالش بپرس.", durationMin:25},
+    {id:"new-normal-6", icon:"🧺", text:"یک طبقه یا بخش مشخص از کمدت را مرتب کن.", durationMin:25},
+    {id:"new-normal-7", icon:"📷", text:"سه عکس قدیمی را انتخاب کن و در یک پوشه موضوعی بگذار.", durationMin:25},
+    {id:"new-normal-8", icon:"🗺️", text:"مسیر متفاوتی برای یک مقصد آشنا پیدا کن و روی نقشه بررسی‌اش کن.", durationMin:25},
+    {id:"new-normal-9", icon:"🎧", text:"به یک قطعه موسیقی ناآشنا گوش بده و حس خودت را توصیف کن.", durationMin:25},
+    {id:"new-normal-10", icon:"🔐", text:"تنظیمات امنیتی یکی از حساب‌هایت را بررسی کن؛ اطلاعات محرمانه را جایی نفرست.", durationMin:25},
+    {id:"new-normal-11", icon:"🍽️", text:"برای وعده بعدی با چیزهایی که در دسترس داری یک ایده ساده بچین.", durationMin:25},
+    {id:"new-normal-12", icon:"📖", text:"چند صفحه بخوان و یک سؤال از متن برای خودت بساز.", durationMin:25},
+    {id:"new-normal-13", icon:"🛠️", text:"یک مشکل کوچک محیط کارت را که مدت‌ها نادیده گرفته‌ای برطرف کن.", durationMin:25},
+    {id:"new-normal-14", icon:"🌿", text:"اگر شرایطش را داری چند دقیقه بیرون قدم بزن و به نشانه‌های فصل دقت کن.", durationMin:25},
+    {id:"new-normal-15", icon:"💡", text:"برای یک مشکل روزمره سه راه‌حل متفاوت فهرست کن، حتی اگر کامل نیستند.", durationMin:25},
+    {id:"new-normal-16", icon:"✍️", text:"یک خاطره خوب را در پنج جمله ثبت کن.", durationMin:25},
+    {id:"new-normal-17", icon:"🗃️", text:"پوشه دانلودها را مرور کن و چند فایل غیرضروری را با احتیاط پاک کن.", durationMin:25},
+    {id:"new-normal-18", icon:"🎯", text:"معیار پایان یک کار مبهم را به شکل واضح بنویس.", durationMin:25},
+    {id:"new-normal-19", icon:"🧩", text:"یک جدول، سودوکو یا معمای منطقی کوتاه حل کن.", durationMin:25},
+    {id:"new-normal-20", icon:"📅", text:"برنامه فردا را نگاه کن و وسایل لازم برای یک قرار را آماده کن.", durationMin:25},
+    {id:"new-normal-21", icon:"🧘", text:"بدنت را بررسی کن و اگر مناسب است چند حرکت کششی ملایم انجام بده.", durationMin:25},
+    {id:"new-normal-22", icon:"💬", text:"یک پیام سخت را پیش‌نویس کن؛ قبل از ارسال یک بار برای وضوح بخوان.", durationMin:25},
+    {id:"new-normal-23", icon:"🌍", text:"درباره یک رسم فرهنگی ناآشنا از منبعی معتبر چیزی یاد بگیر.", durationMin:25},
+    {id:"new-normal-24", icon:"📵", text:"برای ده دقیقه اعلان‌ها را کنار بگذار و کاری را با توجه کامل انجام بده.", durationMin:25},
+    {id:"new-normal-25", icon:"🎲", text:"یک بازی کلمه‌ای کوتاه با خودت یا یکی از دوستانت انجام بده.", durationMin:25},
+    {id:"new-normal-26", icon:"🧾", text:"هزینه‌های اخیرت را نگاه کن و یک خرج قابل برنامه‌ریزی را پیدا کن.", durationMin:25},
+    {id:"new-normal-27", icon:"🪴", text:"از فضای زندگی‌ات یک گوشه کوچک را برای استفاده راحت‌تر بازچینی کن.", durationMin:25},
+    {id:"new-normal-28", icon:"📌", text:"سه ایده پراکنده‌ات را در یک یادداشت واحد جمع کن.", durationMin:25},
+    {id:"new-normal-29", icon:"🖼️", text:"یک اثر هنری را انتخاب کن و درباره رنگ یا ترکیب‌بندی‌اش چند خط بنویس.", durationMin:25},
+    {id:"new-normal-30", icon:"🎤", text:"چیزی را که تازه یاد گرفته‌ای با صدای بلند برای خودت توضیح بده.", durationMin:25},
+    {id:"new-normal-31", icon:"🧑‍🍳", text:"اگر موادش را داری یک میان‌وعده ساده آماده کن و بعد فضای کارت را جمع کن.", durationMin:25},
+    {id:"new-normal-32", icon:"🔎", text:"یک ادعای جالب را پیدا کن و منبع اصلی آن را بررسی کن.", durationMin:25},
+    {id:"new-normal-33", icon:"💻", text:"نام چند فایل مبهم را طوری تغییر بده که بعداً قابل جست‌وجو باشند.", durationMin:25},
+    {id:"new-normal-34", icon:"📨", text:"یک ایمیل یا پیام عقب‌افتاده را با پاسخی کوتاه و روشن تعیین تکلیف کن.", durationMin:25},
+    {id:"new-normal-35", icon:"🚶", text:"اگر برایت مناسب است مسیر کوتاهی راه برو و هنگام برگشت به محیط توجه کن.", durationMin:25},
+    {id:"new-normal-36", icon:"🎼", text:"فهرستی از سه آهنگ مناسب یک حال‌وهوای خاص بساز.", durationMin:25},
+    {id:"new-normal-37", icon:"🧠", text:"سه چیزی را که این هفته یاد گرفته‌ای بدون مراجعه به یادداشت‌ها به یاد بیاور.", durationMin:25},
+    {id:"new-normal-38", icon:"📦", text:"یک وسیله سالم را که لازم نداری برای اهدا کنار بگذار.", durationMin:25},
+    {id:"new-normal-39", icon:"🛟", text:"فهرستی از دو نفر یا منبعی بنویس که وقت نیاز می‌توانی از آن‌ها کمک بگیری.", durationMin:25},
+    {id:"new-normal-40", icon:"🖋️", text:"یک پاراگراف آزاد درباره چیزی بنویس که این روزها ذهنت را مشغول کرده.", durationMin:25},
+    {id:"new-normal-41", icon:"🗣️", text:"یک ایده را در دو جمله ساده طوری توضیح بده که فردی تازه‌کار بفهمد.", durationMin:25},
+    {id:"new-normal-42", icon:"🌙", text:"برای پایان روز یک برنامه آرام و واقع‌بینانه انتخاب کن.", durationMin:25},
+    {id:"new-normal-43", icon:"🪙", text:"یک هدف مالی کوچک انتخاب کن و اولین اقدام عملی‌اش را بنویس.", durationMin:25},
+    {id:"new-normal-44", icon:"🎁", text:"یک کار مهربانانه بی‌هزینه انجام بده، بدون اینکه انتظار پاسخی داشته باشی.", durationMin:25},
+    {id:"new-normal-45", icon:"🔖", text:"یادداشت‌های یک موضوع را مرور کن و سه مورد مهم را علامت بزن.", durationMin:25},
+    {id:"new-normal-46", icon:"🧭", text:"ببین کدام تعهد را می‌توانی محترمانه کوچک‌تر کنی یا نه بگویی.", durationMin:25},
+    {id:"new-normal-47", icon:"🧮", text:"برای یک پروژه کوچک زمان تقریبی و قدم بعدی را تخمین بزن.", durationMin:25},
+    {id:"new-normal-48", icon:"🎬", text:"یک صحنه کوتاه از داستانی خیالی با شروع و پایان بنویس.", durationMin:25},
+    {id:"new-normal-49", icon:"🧹", text:"یک سطح مشترک را طوری مرتب کن که استفاده بعدی آسان‌تر شود.", durationMin:25},
+    {id:"new-normal-50", icon:"🔄", text:"یک عادت روزمره را بررسی کن و یک تغییر کوچک قابل آزمایش پیشنهاد بده.", durationMin:25},
   ],
   rare:[
-    {id:'r1', icon:'💪', text:'۱۰ تا شنا یا ۱۵ تا اسکوات (هرکدام که راحت‌تری).', durationMin:30},
-    {id:'r2', icon:'✉️', text:'یک کار کوچک که مدت‌ها عقب انداختی را انجام بده.', durationMin:35},
-    {id:'r3', icon:'📴', text:'۱۵ دقیقه کامل بدون گوشی سپری کن.', durationMin:30},
+    {id:"new-rare-1", icon:"📚", text:"یک مطلب آموزشی انتخاب کن، بخوان و پنج نکته کاربردی از آن استخراج کن.", durationMin:45},
+    {id:"new-rare-2", icon:"🗺️", text:"برای یک گردش نزدیک و کم‌هزینه مسیر، زمان و گزینه جایگزین مشخص کن.", durationMin:45},
+    {id:"new-rare-3", icon:"🧑‍🍳", text:"با مواد موجود یک غذای ساده درست کن و دستورش را برای بعد یادداشت کن.", durationMin:45},
+    {id:"new-rare-4", icon:"🛠️", text:"یک مشکل کوچک خانه را اگر ایمن است برطرف کن یا مراحل کمک گرفتن برایش را بنویس.", durationMin:45},
+    {id:"new-rare-5", icon:"🗂️", text:"فایل‌های مربوط به یک پروژه را در ساختاری روشن مرتب و نام‌گذاری کن.", durationMin:45},
+    {id:"new-rare-6", icon:"✍️", text:"یک نامه بنویس که لازم نیست ارسال شود؛ در آن چیزی را صادقانه بیان کن.", durationMin:45},
+    {id:"new-rare-7", icon:"💰", text:"بودجه یک هفته را تخمین بزن و هزینه‌های ضروری را از انتخابی جدا کن.", durationMin:45},
+    {id:"new-rare-8", icon:"🎨", text:"یک طرح، پوستر یا کلاژ کوچک با موضوعی که دوست داری بساز.", durationMin:45},
+    {id:"new-rare-9", icon:"🌿", text:"اگر شرایطش را داری یک پیاده‌روی آرام انجام بده و پنج چیز تازه ببین.", durationMin:45},
+    {id:"new-rare-10", icon:"🧩", text:"روی یک مسئله چالش‌برانگیز کار کن و راه‌حل نیمه‌کاره‌ات را ثبت کن.", durationMin:45},
+    {id:"new-rare-11", icon:"📆", text:"تعهدهای هفته را بررسی کن و برای مهم‌ترینشان زمان واقع‌بینانه بگذار.", durationMin:45},
+    {id:"new-rare-12", icon:"🎤", text:"یک موضوع مفید را در قالب توضیح صوتی کوتاه برای خودت ضبط کن.", durationMin:45},
+    {id:"new-rare-13", icon:"🤝", text:"با دوستی تماس بگیر یا پیامی مفصل بفرست و با دقت به پاسخش گوش بده.", durationMin:45},
+    {id:"new-rare-14", icon:"🔐", text:"روش بازیابی یکی از حساب‌های مهمت را بررسی و در جای امن ثبت کن.", durationMin:45},
+    {id:"new-rare-15", icon:"🧠", text:"یک باور درباره کار یا یادگیری را انتخاب کن و شواهد موافق و مخالفش را بنویس.", durationMin:45},
+    {id:"new-rare-16", icon:"📖", text:"از یک کتاب یا مقاله نکته‌ای انتخاب کن و مثال واقعی برایش بساز.", durationMin:45},
+    {id:"new-rare-17", icon:"🧹", text:"یک کشو را کامل خالی، تمیز و فقط با وسایل لازم دوباره مرتب کن.", durationMin:45},
+    {id:"new-rare-18", icon:"🎼", text:"یک فهرست موسیقی با موضوع مشخص بساز و دلیل انتخاب چند قطعه را بنویس.", durationMin:45},
+    {id:"new-rare-19", icon:"📷", text:"از یک موضوع ساده سه عکس با زاویه و نور متفاوت بگیر و بهترین را انتخاب کن.", durationMin:45},
+    {id:"new-rare-20", icon:"📝", text:"یک کار بزرگ را به گام‌های مستقل تقسیم کن و اولین گام را شروع کن.", durationMin:45},
+    {id:"new-rare-21", icon:"🧭", text:"سه اولویت ماه آینده را بنویس و برای هرکدام نشانه پیشرفت تعیین کن.", durationMin:45},
+    {id:"new-rare-22", icon:"🗣️", text:"یک گفت‌وگوی دشوار را تمرین کن: خواسته، دلیل و مرزت را محترمانه بیان کن.", durationMin:45},
+    {id:"new-rare-23", icon:"📦", text:"یک دسته از وسایل اضافه را مرور کن و برای نگهداری، اهدا یا بازیافت تصمیم بگیر.", durationMin:45},
+    {id:"new-rare-24", icon:"💻", text:"پوشه‌ای از عکس‌ها یا اسناد مهم را مرتب کن و روش پشتیبان‌گیری‌اش را بررسی کن.", durationMin:45},
+    {id:"new-rare-25", icon:"🌍", text:"درباره یک موضوع زیست‌محیطی محلی بخوان و یک اقدام ممکن پیدا کن.", durationMin:45},
+    {id:"new-rare-26", icon:"🎲", text:"یک بازی فکری تازه یاد بگیر و یک دور آزمایشی انجام بده.", durationMin:45},
+    {id:"new-rare-27", icon:"📨", text:"صندوق پیام‌ها را مرور کن و چند موردی را که واقعاً نیاز به پاسخ دارند مشخص کن.", durationMin:45},
+    {id:"new-rare-28", icon:"🪴", text:"یک بخش از فضای زندگی‌ات را برای راحتی یا دسترسی بهتر بازطراحی کن.", durationMin:45},
+    {id:"new-rare-29", icon:"🧪", text:"یک روش جدید برای انجام کار تکراری امتحان کن و نتیجه را با روش قبلی مقایسه کن.", durationMin:45},
+    {id:"new-rare-30", icon:"📌", text:"یک یادداشت قدیمی را بازبینی کن و اطلاعات منسوخ یا بی‌فایده‌اش را کنار بگذار.", durationMin:45},
+    {id:"new-rare-31", icon:"🧑‍🏫", text:"یک مهارت ساده را با مثال و تمرین کوتاه به کسی توضیح بده یا طرح آموزش بنویس.", durationMin:45},
+    {id:"new-rare-32", icon:"🎭", text:"داستان کوتاهی از دید یک شخصیت متفاوت بنویس.", durationMin:45},
+    {id:"new-rare-33", icon:"🚶", text:"در صورت امکان مسیر کوتاهی را بدون هدفون طی کن و جزئیاتش را بعداً ثبت کن.", durationMin:45},
+    {id:"new-rare-34", icon:"📊", text:"یک عادت یا هزینه را با داده‌های موجود مرور کن و یک نتیجه محتاطانه بگیر.", durationMin:45},
+    {id:"new-rare-35", icon:"💬", text:"برای کسی که تحسینش می‌کنی پیامی شخصی درباره دلیل تحسینت بنویس.", durationMin:45},
+    {id:"new-rare-36", icon:"🔎", text:"دو منبع مستقل درباره موضوعی بخوان و تفاوت دیدگاهشان را یادداشت کن.", durationMin:45},
+    {id:"new-rare-37", icon:"🧘", text:"یک استراحت آگاهانه طراحی کن و پس از آن ببین چه چیزی واقعاً کمکت کرد.", durationMin:45},
+    {id:"new-rare-38", icon:"🧾", text:"اسناد یک موضوع مشخص را جمع کن و موارد ناقص را فهرست کن.", durationMin:45},
+    {id:"new-rare-39", icon:"🎯", text:"برای کاری که پشت گوش انداخته‌ای پانزده دقیقه زمان بگذار و پیشرفت را ثبت کن.", durationMin:45},
+    {id:"new-rare-40", icon:"🍽️", text:"برای چند وعده آینده با مواد در دسترس برنامه‌ای انعطاف‌پذیر بنویس.", durationMin:45},
+    {id:"new-rare-41", icon:"🖼️", text:"از چیزی که الهامت می‌دهد یک تابلو ایده دیجیتال یا کاغذی بساز.", durationMin:45},
+    {id:"new-rare-42", icon:"🗓️", text:"تقویمت را برای هفته آینده بررسی کن و بین دو تعهد زمانی برای نفس کشیدن بگذار.", durationMin:45},
+    {id:"new-rare-43", icon:"🛟", text:"برنامه‌ای کوتاه برای روزهای کم‌انرژی بنویس: ضروری‌ها، استراحت و کمک ممکن.", durationMin:45},
+    {id:"new-rare-44", icon:"🧮", text:"برای خریدی که در نظر داری نیاز، بودجه و گزینه جایگزین را مقایسه کن.", durationMin:45},
+    {id:"new-rare-45", icon:"📚", text:"یک مفهوم تازه را یاد بگیر و بدون نگاه کردن خلاصه‌اش را بنویس.", durationMin:45},
+    {id:"new-rare-46", icon:"🎧", text:"به یک گفت‌وگوی آموزشی گوش بده و یک نکته قابل آزمودن از آن بردار.", durationMin:45},
+    {id:"new-rare-47", icon:"🖊️", text:"یک متن قدیمی خودت را ویرایش کن تا کوتاه‌تر و واضح‌تر شود.", durationMin:45},
+    {id:"new-rare-48", icon:"🧺", text:"لباس‌ها یا وسایل یک دسته را بررسی کن و چیزهای نیازمند تعمیر را جدا کن.", durationMin:45},
+    {id:"new-rare-49", icon:"🌱", text:"یک مهارت دلخواه را تمرین کن و فقط یک جنبه‌اش را بهتر کن.", durationMin:45},
+    {id:"new-rare-50", icon:"🔄", text:"هفته گذشته را مرور کن: چه چیزی جواب داد، چه چیزی نه و قدم بعدی چیست؟", durationMin:45},
   ],
   epic:[
-    {id:'ep1', icon:'🌆', text:'تمام تسک‌های امروزت را تا قبل از ساعت ۸ شب کامل کن.', durationMin:120},
-    {id:'ep2', icon:'🔥', text:'امروز هیچ تسک بحرانی رو نادیده نذار و انجامش بده.', durationMin:60},
-    {id:'ep3', icon:'⏳', text:'بدون هیچ وقفه‌ای ۲۵ دقیقه رو یه کار مشخص کار کن.', durationMin:45},
+    {id:"new-epic-1", icon:"🎯", text:"یک کار مهم را به بخش‌های کوچک تقسیم کن و دست‌کم یک بخش معنادار آن را کامل کن.", durationMin:90},
+    {id:"new-epic-2", icon:"📚", text:"درباره موضوعی که کنجکاوت کرده از دو منبع معتبر بخوان و خلاصه‌ای برای خودت بنویس.", durationMin:90},
+    {id:"new-epic-3", icon:"🗺️", text:"برای یک گردش یا تجربه تازه برنامه عملی با بودجه، زمان و گزینه جایگزین بساز.", durationMin:90},
+    {id:"new-epic-4", icon:"🎨", text:"یک اثر کوچک از ایده تا نسخه تمام‌شده بساز؛ نقاشی، متن، موسیقی یا کاردستی.", durationMin:90},
+    {id:"new-epic-5", icon:"🧹", text:"یک بخش محدود از خانه را از ابتدا تا انتها مرتب کن و برای نگهداری‌اش راهی ساده بچین.", durationMin:90},
+    {id:"new-epic-6", icon:"💻", text:"یک پروژه دیجیتال کوچک را سامان بده: فایل‌ها، کارهای باقی‌مانده و نسخه پشتیبان.", durationMin:90},
+    {id:"new-epic-7", icon:"🤝", text:"برای ارتباط با یک دوست قدیمی وقت بگذار و اگر مایل بود گفت‌وگویی واقعی داشته باش.", durationMin:90},
+    {id:"new-epic-8", icon:"🧑‍🍳", text:"یک غذای تازه و متناسب با امکاناتت آماده کن و نکته‌ای را که یاد گرفتی ثبت کن.", durationMin:90},
+    {id:"new-epic-9", icon:"💰", text:"وضعیت مالی این ماه را مرور کن و برنامه‌ای واقع‌بینانه برای هزینه‌های آینده بنویس.", durationMin:90},
+    {id:"new-epic-10", icon:"🧭", text:"هدف مهمی را بازبینی کن و سه اقدام قابل انجام برای هفته آینده تعریف کن.", durationMin:90},
+    {id:"new-epic-11", icon:"📝", text:"یک متن مفصل درباره مسئله‌ای که برایت مهم است بنویس و بعد ویرایشش کن.", durationMin:90},
+    {id:"new-epic-12", icon:"🌿", text:"اگر شرایط و سلامتت اجازه می‌دهد زمانی را در فضای باز بگذران و مسیر تازه‌ای کشف کن.", durationMin:90},
+    {id:"new-epic-13", icon:"🧠", text:"یک مسئله واقعی را تحلیل کن: مسئله، محدودیت‌ها، گزینه‌ها و نخستین آزمایش را بنویس.", durationMin:90},
+    {id:"new-epic-14", icon:"📖", text:"فصلی از یک کتاب بخوان و آموخته‌هایش را به یک موقعیت واقعی ربط بده.", durationMin:90},
+    {id:"new-epic-15", icon:"🧩", text:"یک معما یا پروژه فکری را پیگیری کن و حتی اگر حل نشد روند فکرت را ثبت کن.", durationMin:90},
+    {id:"new-epic-16", icon:"🗓️", text:"هفته آینده را با در نظر گرفتن کار، استراحت و تعهدهای واقعی برنامه‌ریزی کن.", durationMin:90},
+    {id:"new-epic-17", icon:"📷", text:"یک مجموعه عکس کوچک با موضوع مشخص بساز و برای هر عکس عنوانی انتخاب کن.", durationMin:90},
+    {id:"new-epic-18", icon:"🛠️", text:"یک وسیله ساده را در صورت ایمنی تعمیر کن یا برای تعمیرش برنامه مشخصی بریز.", durationMin:90},
+    {id:"new-epic-19", icon:"🎤", text:"برای ارائه یک ایده، طرحی کوتاه آماده کن و آن را با صدای بلند تمرین کن.", durationMin:90},
+    {id:"new-epic-20", icon:"🧺", text:"وسایل یک دسته را مرتب کن و موارد قابل اهدا را برای انتقال آماده کن.", durationMin:90},
+    {id:"new-epic-21", icon:"🔐", text:"حساب‌های مهمت را فهرست کن و تنظیمات امنیتی یکی از آن‌ها را با دقت بهبود بده.", durationMin:90},
+    {id:"new-epic-22", icon:"📦", text:"یک فضای ذخیره‌سازی را بررسی کن و بر اساس کاربرد واقعی دوباره سازمان بده.", durationMin:90},
+    {id:"new-epic-23", icon:"🧪", text:"یک آزمایش کوچک برای بهتر انجام دادن کاری طراحی کن و نتیجه را بنویس.", durationMin:90},
+    {id:"new-epic-24", icon:"📊", text:"اطلاعات موجود درباره یک هدف را مرور کن و بر اساس آن قدم بعدی را تغییر بده.", durationMin:90},
+    {id:"new-epic-25", icon:"🎼", text:"یک مجموعه موسیقی موضوعی بساز و داستان کوتاهی برای ترتیب قطعه‌ها بنویس.", durationMin:90},
+    {id:"new-epic-26", icon:"🗣️", text:"برای گفت‌وگویی مهم آماده شو و بعد اگر موقعیت مناسب بود آن را انجام بده.", durationMin:90},
+    {id:"new-epic-27", icon:"🌍", text:"درباره یک مسئله اجتماعی یا محیطی محلی مطالعه کن و راه کمک عملی پیدا کن.", durationMin:90},
+    {id:"new-epic-28", icon:"📨", text:"یک موضوع اداری عقب‌افتاده را تا جایی که در کنترل توست پیگیری کن.", durationMin:90},
+    {id:"new-epic-29", icon:"🖼️", text:"یک گوشه از محیطت را با وسایل موجود برای کاربرد مشخصی بازچینی کن.", durationMin:90},
+    {id:"new-epic-30", icon:"🧑‍🏫", text:"طرح یک آموزش کوتاه تهیه کن، یک مثال بزن و آموخته‌ات را به اشتراک بگذار.", durationMin:90},
+    {id:"new-epic-31", icon:"🎭", text:"داستانی با یک شخصیت، یک مسئله و یک پایان بنویس و بازخوانی کن.", durationMin:90},
+    {id:"new-epic-32", icon:"🧘", text:"برای مراقبت از خودت برنامه‌ای عملی بنویس که استراحت و کمک گرفتن را هم شامل شود.", durationMin:90},
+    {id:"new-epic-33", icon:"📅", text:"تعهدهای ماه را مرور کن و موارد قابل حذف یا جابه‌جایی را مشخص کن.", durationMin:90},
+    {id:"new-epic-34", icon:"🔎", text:"یک ادعای پرطرفدار را بررسی کن و منابع و میزان اطمینانت را ثبت کن.", durationMin:90},
+    {id:"new-epic-35", icon:"🧾", text:"اسناد مربوط به یک موضوع را جمع‌آوری و فهرست کن تا در آینده آسان پیدا شوند.", durationMin:90},
+    {id:"new-epic-36", icon:"🖋️", text:"یک نوشته قدیمی را بازنویسی کن و تفاوت نسخه جدید را توضیح بده.", durationMin:90},
+    {id:"new-epic-37", icon:"🚶", text:"اگر برایت ممکن است یک مسیر پیاده‌روی امن را انتخاب و با سرعت راحت طی کن.", durationMin:90},
+    {id:"new-epic-38", icon:"🪴", text:"یک برنامه ساده برای رسیدگی به فضای زندگی‌ات بچین که قابل ادامه دادن باشد.", durationMin:90},
+    {id:"new-epic-39", icon:"💡", text:"برای یک مشکل سه راه‌حل طراحی کن و عملی‌ترین را در مقیاس کوچک امتحان کن.", durationMin:90},
+    {id:"new-epic-40", icon:"🎁", text:"یک هدیه یا یادداشت شخصی با امکانات موجود برای کسی آماده کن.", durationMin:90},
+    {id:"new-epic-41", icon:"📌", text:"یادداشت‌های پراکنده درباره یک موضوع را به راهنمایی کوتاه و قابل استفاده تبدیل کن.", durationMin:90},
+    {id:"new-epic-42", icon:"🧮", text:"برای یک خرید مهم معیارها را بنویس و چند گزینه را بدون عجله مقایسه کن.", durationMin:90},
+    {id:"new-epic-43", icon:"🌱", text:"روی یک مهارت تمرین هدفمند انجام بده و نمونه قبل و بعدت را نگه دار.", durationMin:90},
+    {id:"new-epic-44", icon:"🛟", text:"فهرست منابع حمایتی و کارهای ضروری روزهای سخت را آماده و در دسترس نگه دار.", durationMin:90},
+    {id:"new-epic-45", icon:"🔄", text:"پروژه نیمه‌تمامی را انتخاب کن و تصمیم بگیر ادامه بدهی، کوچک‌ترش کنی یا کنارش بگذاری.", durationMin:90},
+    {id:"new-epic-46", icon:"🎬", text:"یک ویدیوی کوتاه یا نمایش تصویری از موضوع دلخواهت برنامه‌ریزی و تهیه کن.", durationMin:90},
+    {id:"new-epic-47", icon:"📚", text:"سه منبع آموزشی را مقایسه کن و برای یادگیری یک موضوع برنامه کوتاهی بچین.", durationMin:90},
+    {id:"new-epic-48", icon:"🗂️", text:"سیستم نام‌گذاری ساده‌ای برای فایل‌هایت طراحی کن و روی یک پوشه اجرا کن.", durationMin:90},
+    {id:"new-epic-49", icon:"✉️", text:"یک پیام قدردانی دقیق برای فردی بنویس که روی زندگی‌ات اثر گذاشته است.", durationMin:90},
+    {id:"new-epic-50", icon:"🏁", text:"یکی از کارهای بازت را با تعریف پایان روشن به نتیجه برسان و بعد استراحت کن.", durationMin:90},
   ],
 };
 function shuffle(arr){
@@ -1456,13 +1602,45 @@ function getQuestDurationMs(def, tier){
   const min = Math.max(10, Number(def?.durationMin) || fallback);
   return min * 60 * 1000;
 }
-function generateQuest(){
-  const tier = pickWeightedTier();
-  if(!DB.quest.bags[tier] || !DB.quest.bags[tier].length){
-    DB.quest.bags[tier] = shuffle(QUEST_POOL[tier].map(q=>q.id));
+// Old quest IDs and bags are incompatible with this catalogue. Never penalize an
+// obsolete active quest; keep cooldown, leave mode, XP and history untouched.
+function migrateQuestCatalog(){
+  const quest = DB.quest;
+  if(quest.catalogVersion === 2) return false;
+  quest.bags = {};
+  quest.recent = {};
+  if(quest.current && !Object.values(QUEST_POOL).some(pool => pool.some(q => q.id === quest.current.id))){
+    quest.current = null;
+    quest.nextAt = Date.now();
+    quest.waitStart = Date.now();
   }
-  const id = DB.quest.bags[tier].pop();
-  const def = QUEST_POOL[tier].find(q=>q.id===id);
+  quest.catalogVersion = 2;
+  return true;
+}
+function generateQuest(){
+  migrateQuestCatalog();
+  if(!DB.quest.bags || typeof DB.quest.bags !== 'object' || Array.isArray(DB.quest.bags)) DB.quest.bags = {};
+  if(!DB.quest.recent || typeof DB.quest.recent !== 'object' || Array.isArray(DB.quest.recent)) DB.quest.recent = {};
+  const tier = pickWeightedTier();
+  const pool = QUEST_POOL[tier];
+  const valid = new Set(pool.map(q=>q.id));
+  let bag = DB.quest.bags[tier];
+  // A damaged or old backup must not cause an undefined quest or duplicates.
+  if(!Array.isArray(bag) || bag.some(id=>!valid.has(id)) || new Set(bag).size !== bag.length) bag = [];
+  let recent = DB.quest.recent[tier];
+  if(!Array.isArray(recent)) recent = [];
+  recent = recent.filter(id=>valid.has(id)).slice(-25);
+  if(!bag.length){
+    const avoid = new Set(recent);
+    // pop() serves the safe half first, so a cycle boundary cannot bring
+    // any of the last 25 quests of this tier straight back.
+    bag = shuffle(pool.filter(q=>avoid.has(q.id)).map(q=>q.id))
+      .concat(shuffle(pool.filter(q=>!avoid.has(q.id)).map(q=>q.id)));
+  }
+  const id = bag.pop();
+  DB.quest.bags[tier] = bag;
+  DB.quest.recent[tier] = recent.filter(old=>old!==id).concat(id).slice(-25);
+  const def = pool.find(q=>q.id===id);
   const durationMs = getQuestDurationMs(def, tier);
   DB.quest.current = {
     tier,
@@ -1635,6 +1813,7 @@ function questLeaveRowHtml(){
   return `<label class="quest-leave-row"><input type="checkbox" id="questLeaveToggle" ${questLeaveOn()?'checked':''} onchange="toggleQuestLeave(this.checked)"><span class="quest-leave-name">🌴 مرخصی</span><span class="quest-leave-hint">تیک بزنی، دیگه کوئست نمیاد</span></label>`;
 }
 function renderQuestBox(){
+  if(migrateQuestCatalog()) persist();
   const now = Date.now();
   /* v17: on «مرخصی» the whole quest engine rests — no generation, no timer,
      no penalty. Only the card that explains it and the tick to come back. */
@@ -2721,7 +2900,7 @@ const MYSTERY_REWARDS = [
   { key:'xp10', weight:30, label:'⭐ +۱۰ XP — جایزه‌ی معمولی', apply:()=>{ addXP(10); } },
   { key:'xp25', weight:20, label:'⭐⭐ +۲۵ XP — جایزه‌ی خوب', apply:()=>{ addXP(25); } },
   { key:'boost', weight:15, label:'⚡ XP Boost ×۲ برای ۳۰ دقیقه فعال شد', apply:()=>{ DB.xpBoost = { activeUntil: Date.now()+30*60*1000 }; } },
-  { key:'quest', weight:12, label:'🎯 یک Quest ویژه با XP بیشتر برات اومد', apply:()=>{ DB.quest.current = { tier:'bonus', id:'mysteryquest', text:'یک Quest ویژه از جعبه‌ی شانس! همین الان یه کار مهم رو تموم کن.', icon:'🎁', xp:75, durationMs:30*60*1000, startedAt:null, expiresAt:null }; } },
+  { key:'quest', weight:12, label:'🎯 یک Quest ویژه با XP بیشتر برات اومد', apply:()=>{ generateQuest(); DB.quest.current.tier = 'bonus'; DB.quest.current.xp = 75; } },
   { key:'shield', weight:10, label:'🔥 یک Streak Shield گرفتی — جلوی از دست رفتن یه روز استریک رو می‌گیره', apply:()=>{ DB.streakShields = (DB.streakShields||0)+1; } },
   { key:'xp50', weight:7, label:'⭐⭐⭐ +۵۰ XP — جایزه‌ی عالی', apply:()=>{ addXP(50); } },
   { key:'cityitem', weight:8, label:'🏙️ یه آیتم جدید برای Life City گرفتی', apply:()=>{
@@ -6739,7 +6918,7 @@ applyCrisisTheme(DB.crisis.active);
 checkCriticalCrisis();
 
 /* ============ APP UPDATE CHECK ============ */
-const LP_APP_VERSION='24.19';
+const LP_APP_VERSION='24.20';
 let lpUpdateShown=false;
 function showLifePlannerUpdate(v){
   if(lpUpdateShown)return;

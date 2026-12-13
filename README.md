@@ -12,7 +12,7 @@
 </p>
 
 <p align="center">
-  <img src="https://img.shields.io/badge/نسخه-24.19-00e5ff?style=for-the-badge&logoColor=white" alt="Version 24.19" />
+  <img src="https://img.shields.io/badge/نسخه-24.20-00e5ff?style=for-the-badge&logoColor=white" alt="Version 24.20" />
   <img src="https://img.shields.io/badge/نوع_برنامه-PWA_آفلاین-2ee6a6?style=for-the-badge" alt="PWA Offline" />
   <img src="https://img.shields.io/badge/وابستگی-صفر_(Pure_JS)-8b6bff?style=for-the-badge" alt="Zero Dependencies" />
   <img src="https://img.shields.io/badge/حریم_خصوصی-LocalFirst_(100%25)-ff5470?style=for-the-badge" alt="Privacy First" />
@@ -333,6 +333,13 @@ npm test
 ---
 
 ## 🆕 تاریخچه تغییرات نسخه‌های اخیر
+
+### ✨ نسخه 24.20 — کوئست‌ها و پیام‌های تازه
+
+- ۲۰۰ کوئست جدید در چهار سطح، با انتخاب تصادفی بدون تکرار در هر دور و فاصله‌گذاری در مرز دورها. کوئست‌های قدیمی بدون جریمه بازنشسته می‌شوند.
+- ۱۰۰ پیام جدید برای هر حال‌وهوا (مجموع ۲۰۰ پیام در هر حال‌وهوا) و محافظت طولانی‌تر در مرز دوره‌ها؛ جای جمله فعلی کاربران حفظ می‌شود.
+- شمارنده تعداد پیام‌ها از داشبورد حذف شد؛ تایمر مهلت کوئست همچنان برای نمایش زمان باقی‌مانده کار می‌کند.
+- نسخه به `24.20` و کش به `const CACHE_NAME = 'life-planner-cache-v119';` تغییر کرد.
 
 ### ✨ نسخه 24.19 — منوی کشویی دسکتاپ، تقویم و تمدید کوئست
 
