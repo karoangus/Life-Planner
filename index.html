@@ -9,15 +9,15 @@
 <link rel="icon" href="icon-192.png">
 <link rel="apple-touch-icon" href="icon-192.png">
 <link rel="preload" href="fonts/Vazirmatn-Variable.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="css/app.css?v=24.20">
-<link rel="stylesheet" href="css/design-system.css?v=24.20">
-<link rel="stylesheet" href="css/v20.css?v=24.20">
-<link rel="stylesheet" href="css/v213.css?v=24.20">
-<link rel="stylesheet" href="css/v22.css?v=24.20">
-<link rel="stylesheet" href="css/ui-refresh.css?v=24.20">
-<link rel="stylesheet" href="css/offline.css?v=24.20">
-<link rel="stylesheet" href="css/rewards.css?v=24.20">
-<link rel="stylesheet" href="css/workspace.css?v=24.20">
+<link rel="stylesheet" href="css/app.css?v=24.21">
+<link rel="stylesheet" href="css/design-system.css?v=24.21">
+<link rel="stylesheet" href="css/v20.css?v=24.21">
+<link rel="stylesheet" href="css/v213.css?v=24.21">
+<link rel="stylesheet" href="css/v22.css?v=24.21">
+<link rel="stylesheet" href="css/ui-refresh.css?v=24.21">
+<link rel="stylesheet" href="css/offline.css?v=24.21">
+<link rel="stylesheet" href="css/rewards.css?v=24.21">
+<link rel="stylesheet" href="css/workspace.css?v=24.21">
 
 <script>
 /* v16.2 — apply the saved Performance Mode before the first paint, so a phone
@@ -1094,7 +1094,7 @@ try{
       </div>
 
       <div class="card settings-card settings-version-card">
-        <div><div class="muted">🏷️ نسخه برنامه</div><strong id="settingsVersion">24.20</strong></div>
+        <div><div class="muted">🏷️ نسخه برنامه</div><strong id="settingsVersion">24.21</strong></div>
         <div class="muted">همه‌جا هماهنگ با نسخه فعلی</div>
       </div>
     </div>
@@ -1304,6 +1304,11 @@ try{
     <button class="btn ghost" id="editWholeEventBtn" style="width:100%; justify-content:center; margin-top:10px;" onclick="startEditEvent()">✏️ ویرایش کل رویداد (همه‌ی روزها)</button>
     <div class="lp-action-sep"></div>
     <button class="btn ghost" id="copyEventBtn" type="button" style="width:100%; justify-content:center;" onclick="copyEventOccurrence()">📋 کپی این رویداد</button>
+    <div class="lp-action-sep"></div>
+    <!-- v24.21: stitch two blocks that sit back to back — the UPPER block's menu only -->
+    <div class="lp-act-group-lbl" id="chainActLbl" style="display:none;">🔗 اتصال بلوک‌ها</div>
+    <button class="btn ghost" id="mergeBelowBtn" type="button" style="width:100%; justify-content:center; display:none;" onclick="mergeBlockBelow()">🔗 ادغام بلوک پایینی</button>
+    <button class="btn ghost" id="unlinkBelowBtn" type="button" style="width:100%; justify-content:center; display:none;" onclick="unlinkBlockBelow()">✂️ جداسازی بلوک پایینی</button>
     <div class="lp-action-sep"></div>
     <!-- v24.12: deactivate / reactivate the event; its label follows the state -->
     <div class="lp-act-group-lbl">🚀 وضعیت</div>
@@ -1683,25 +1688,25 @@ try{
 <div class="toast" id="toast"></div>
 
 <!-- Motivational quotes and independent no-repeat decks -->
-<script src="js/motivation.js?v=24.20"></script>
-<script src="js/core.js?v=24.20"></script>
-<script src="js/enhancements.js?v=24.20"></script>
-<script src="js/sw-register.js?v=24.20"></script>
+<script src="js/motivation.js?v=24.21"></script>
+<script src="js/core.js?v=24.21"></script>
+<script src="js/enhancements.js?v=24.21"></script>
+<script src="js/sw-register.js?v=24.21"></script>
 
-<script src="js/pomodoro.js?v=24.20"></script>
+<script src="js/pomodoro.js?v=24.21"></script>
 <!-- v20: v19 script removed -->
-<script src="js/lang.js?v=24.20"></script>
-<script src="js/v16.js?v=24.20"></script>
-<script src="js/v162.js?v=24.20"></script>
-<script src="js/v21.js?v=24.20"></script>
+<script src="js/lang.js?v=24.21"></script>
+<script src="js/v16.js?v=24.21"></script>
+<script src="js/v162.js?v=24.21"></script>
+<script src="js/v21.js?v=24.21"></script>
 <!-- v21.3: section guides + «سه قدم اول» for a brand-new user -->
-<script src="js/v213.js?v=24.20"></script>
+<script src="js/v213.js?v=24.21"></script>
 <!-- v22: Liquid Glass switch + Aurora Prism celebration -->
-<script src="js/v22.js?v=24.20"></script>
+<script src="js/v22.js?v=24.21"></script>
 <!-- v24.8: recurring personal rewards + dashboard countdown -->
-<script src="js/rewards.js?v=24.20"></script>
+<script src="js/rewards.js?v=24.21"></script>
 <!-- v24.7: offline / national-internet persistence + PWA install -->
-<script src="js/offline.js?v=24.20"></script>
+<script src="js/offline.js?v=24.21"></script>
 
 </body>
 </html>
