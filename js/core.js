@@ -4,6 +4,13 @@
    Load order: MUST be first.
    ============================================================ */
 
+/* The one «↩️ برگرداندن» step that is currently on screen. It is declared
+   here (var → hoisted, initialised before any code runs) because toast()
+   reads it, and toast() can fire while the rest of this file is still being
+   evaluated. v24.21: the bottom message popup is gone — this record is what
+   makes the small undo pill appear instead. */
+var lpEventUndoRecord = null;
+
 /* ============ THEME ============ */
 const THEME_KEY = 'lifePlannerAI_theme';
 const THEME_META = {
@@ -204,6 +211,7 @@ function scheduleRender(){
   __renderFallback = setTimeout(run, 250);
 }
 function save(){
+  lpRepairChains(); // v24.21 — never persist a link whose blocks no longer touch
   persist();
   scheduleRender();
 }
@@ -279,11 +287,55 @@ function togglePomoNotifications(on){
   toast(on ? '🔔 اعلان‌های شروع و پایان جلسه روشن شد' : '🔕 اعلان‌های جلسه خاموش شد');
 }
 
-/* ms is optional: an undo-able action keeps its toast on screen a little longer
-   so the «برگرداندن» button can actually be tapped. */
+/* ============ v24.21 — NO MORE MESSAGE POPUP ============
+   Every action used to push a strip up from the bottom of the screen; on a
+   phone that covered the very block you had just moved. Now:
+
+     • the text is still written into #toast (the translation layer, the
+       announcements and the tests all read it from there, and a screen
+       reader still hears it) — but the strip only becomes VISIBLE when it
+       carries the small «↩️ برگرداندن» button, and even then the words are
+       clipped out of sight, so what shows up is the button alone: small,
+       in one fixed place, gone with its undo window;
+     • a message that arrives while an undo is on screen never pushes that
+       button away — it is recorded next to it instead;
+     • a refused action still has to say «no»: an open sheet gets a short
+       shake (lpNudgeFeedback) and a calendar block flashes red
+       (lpFlashRefused), never a banner across the page.
+
+   ms is optional: an undo-able action keeps its pill on screen a little
+   longer so the «برگرداندن» button can actually be tapped. */
 function toast(msg, ms){
-  const t = document.getElementById('toast'); t.innerHTML = msg; t.classList.add('show');
-  clearTimeout(window._tt); window._tt = setTimeout(()=>t.classList.remove('show'), ms||2200);
+  const t=document.getElementById('toast'); if(!t) return;
+  const text=String(msg==null?'':msg);
+  const wantsUndo=text.indexOf('dp-undo-btn')>=0;
+  const live=wantsUndo?null:t.querySelector('.dp-undo-btn');
+  /* Only a pill that is actually on screen keeps its place; a button whose
+     timer already ran out must never pop back up. */
+  const keep=!!(live && lpEventUndoRecord && t.classList.contains('show'));
+  let html=wantsUndo?text:`<span class="lp-toast-msg">${text}</span>`;
+  if(keep){
+    const m=t.querySelector('.dp-undo-msg');
+    if(m) html+=m.outerHTML;
+    html+=live.outerHTML;
+  }
+  t.innerHTML=html;
+  const show=!!t.querySelector('.dp-undo-btn');
+  t.classList.toggle('show',show);
+  clearTimeout(window._tt);
+  if(show && !keep) window._tt=setTimeout(()=>t.classList.remove('show'), ms||5600);
+  if(!wantsUndo && /⚠️|⛔|❌/.test(text)) lpNudgeFeedback();
+}
+/* The quiet «no»: a short shake on the sheet that is open right now. Nothing
+   is drawn over the page, and with no modal open the refusal is silent —
+   the calendar answers with lpFlashRefused on the block itself. */
+function lpNudgeFeedback(){
+  const el=document.querySelector('.modal-bg.open .modal');
+  if(!el) return;
+  el.classList.remove('lp-nudge');
+  void el.offsetWidth; // restart the animation on a repeated refusal
+  el.classList.add('lp-nudge');
+  setTimeout(()=>el.classList.remove('lp-nudge'),440);
 }
 
 /* ============ NAV ============ */
@@ -4619,6 +4671,7 @@ async function saveEvent(){
     const ev=DB.events.find(x=>x.id===window.__editingEventId);
     if(!ev){ window.__editingEventId=null; window.__editingEventDay=null; closeModal('eventModalBg'); return; }
     const editedDay=window.__editingEventDay;
+    const before=JSON.parse(JSON.stringify(ev)); // v24.21 — one step back
     const remainderDays=eventDays(ev).filter(d=>d!==editedDay);
     const others=DB.events.filter(x=>x.id!==ev.id);
     if(remainderDays.length) others.push({...ev,days:remainderDays,startMin:eventStartMinutes(ev),endMin:eventEndMinutes(ev)});
@@ -4627,20 +4680,26 @@ async function saveEvent(){
       toast(`⚠️ «${occConflict.title}» مانع ثبت این رویداد است؛ ساعت‌ها تداخل دارند`);
       return;
     }
+    const splitId=uid();
     if(remainderDays.length){ ev.days=remainderDays; delete ev.day; }
     else { DB.events=DB.events.filter(x=>x.id!==ev.id); }
     DB.events.push({
-      id:uid(),title,desc,days,startMin,endMin,reminder,cat,color,difficulty,
+      id:splitId,title,desc,days,startMin,endMin,reminder,cat,color,difficulty,
       active:lpEventActive(ev), // v24.12 — a split-off day keeps the series' status
       startHour:Math.floor(startMin/60),endHour:Math.min(24,Math.floor(endMin/60))
     });
     window.__editingEventId=null;
     window.__editingEventDay=null;
     closeModal('eventModalBg');
+    lpEventUndoRecord={at:Date.now(), run:()=>{
+      DB.events=DB.events.filter(x=>x&&x.id!==splitId);
+      const j=DB.events.findIndex(x=>x&&x.id===before.id);
+      if(j>=0) DB.events[j]=before; else DB.events.push(before);
+    }};
     save();
     renderCalendar();
     rescheduleAllEventReminders();
-    toast('✏️ فقط این روز ذخیره شد؛ بقیه‌ی روزها دست‌نخورده ماندند');
+    lpAnnounceEventChange('✏️ فقط این روز ذخیره شد؛ بقیه‌ی روزها دست‌نخورده ماندند');
     return;
   }
 
@@ -4653,6 +4712,9 @@ async function saveEvent(){
 
   if(window.__editingEventId){
     const ev=DB.events.find(x=>x.id===window.__editingEventId);
+    const before=ev?JSON.parse(JSON.stringify(ev)):null; // v24.21 — one step back
+    const mates=(ev&&ev.chainId)?lpChainMembers(ev):[];  // …and the stitch it may break
+    const matesBefore=mates.map(m=>({id:m.id,before:JSON.parse(JSON.stringify(m))}));
     if(ev){
       ev.title=title;ev.days=days;ev.startMin=startMin;ev.endMin=endMin;ev.reminder=reminder;
       ev.startHour=Math.floor(startMin/60);ev.endHour=Math.min(24,Math.floor(endMin/60));
@@ -4661,14 +4723,21 @@ async function saveEvent(){
       delete ev.energy; // retire the old energy field when this event is edited; other data stays intact
       delete ev.day;
     }
-    toast('✏️ رویداد ویرایش شد');
+    if(before) lpEventUndoRecord={at:Date.now(), run:()=>{
+      matesBefore.forEach(s=>{ const j=DB.events.findIndex(x=>x&&x.id===s.id); if(j>=0) DB.events[j]=s.before; });
+      const j=DB.events.findIndex(x=>x&&x.id===before.id);
+      if(j>=0) DB.events[j]=before;
+    }};
+    lpAnnounceEventChange('✏️ رویداد ویرایش شد');
   }else{
+    const newId=uid();
     DB.events.push({
-      id:uid(),title,desc,days,startMin,endMin,reminder,cat,color,difficulty,
+      id:newId,title,desc,days,startMin,endMin,reminder,cat,color,difficulty,
       active:true, // v24.12 — a brand-new event is always active
       startHour:Math.floor(startMin/60),endHour:Math.min(24,Math.floor(endMin/60))
     });
-    toast(reminder?'📅 رویداد اضافه شد؛ یادآورش فعاله':'📅 رویداد اضافه شد');
+    lpEventUndoRecord={at:Date.now(), run:()=>{ DB.events=DB.events.filter(x=>x&&x.id!==newId); }};
+    lpAnnounceEventChange(reminder?'📅 رویداد اضافه شد؛ یادآورش فعاله':'📅 رویداد اضافه شد');
   }
   window.__editingEventId=null;
   window.__editingEventDay=null;
@@ -4770,6 +4839,167 @@ function lpFillEventDesc(ev){
   const box=document.getElementById('eDesc'); if(box) box.value=eventDesc(ev);
 }
 
+/* ============ v24.21 — LINKED BLOCKS («ادغام بلوک پایینی») ============
+   Two blocks placed back to back can be STITCHED instead of fused:
+
+     • each keeps its own name, its own time and its own menu — nothing in the
+       data is merged;
+     • a dashed connector is drawn in the few pixels between them, so it is
+       obvious they are still two separate blocks that now belong together;
+     • the run moves as ONE: drag either block and the others come along,
+       which is the whole point — reordering a stack becomes a single gesture;
+     • the link is one shared `chainId` field on every member, and it only
+       counts while the members still touch: lpRepairChains() (run from
+       save()) drops any junction an edit broke, so a dangling link can never
+       survive a save.
+
+   Only the UPPER block offers «🔗 ادغام بلوک پایینی», and only when the block
+   straight under it starts exactly where this one ends — «زیر هم» means
+   «پشت سر هم», nothing else. */
+function lpChainMembers(ev){
+  if(!ev||!ev.chainId||typeof DB==='undefined'||!Array.isArray(DB.events)) return [];
+  return DB.events.filter(x=>x&&x!==ev&&x.chainId===ev.chainId);
+}
+/* A member has to be a plain, live, single-day block: a multi-day series
+   splits when it is moved or resized, and a faded block is painted behind
+   everything else — neither can hold a rigid run together. */
+function lpChainEligible(ev){
+  return !!ev && lpEventActive(ev) && eventDays(ev).length===1 &&
+    Number.isFinite(eventStartMinutes(ev)) && eventEndMinutes(ev)>eventStartMinutes(ev);
+}
+/* Canonical position inside the week: day 0 minute 1440 and day 1 minute 0
+   are the same instant, so a run that crosses midnight compares correctly. */
+function lpAbsMinute(ev){ return eventDays(ev)[0]*1440 + eventStartMinutes(ev); }
+function lpBlocksTouch(a,b){
+  const pa=calEventPlacements(a), pb=calEventPlacements(b);
+  for(const x of pa) for(const y of pb){
+    if(x.col!==y.col) continue;
+    if(x.to===y.from||y.to===x.from) return true; // end to end, in either order
+  }
+  return false;
+}
+/* The block drawn straight under `ev` in the same column, starting exactly
+   where this one ends. */
+function lpBlockBelow(ev, dayIdx){
+  if(!lpChainEligible(ev)) return null;
+  const me=calEventPlacements(ev).find(p=>p.day===dayIdx) || calEventPlacements(ev)[0];
+  if(!me) return null;
+  for(const other of DB.events){
+    if(!other||other===ev||!lpChainEligible(other)) continue;
+    for(const p of calEventPlacements(other)){
+      if(p.col===me.col && p.from===me.to) return {ev:other, placement:p, mine:me};
+    }
+  }
+  return null;
+}
+function lpLinkedBelow(ev, dayIdx){
+  const below=lpBlockBelow(ev,dayIdx);
+  return (below && ev.chainId && below.ev.chainId===ev.chainId) ? below : null;
+}
+/* The whole run around one block, as it is right now — taken before a delete
+   or a link change so a single undo can put the connection back too. */
+function lpChainSnapshotAround(ev){
+  if(!ev||!ev.chainId||!Array.isArray(DB.events)) return null;
+  const id=ev.chainId;
+  return DB.events.filter(x=>x&&x.chainId===id).map(x=>({id:x.id,chainId:x.chainId}));
+}
+function lpChainRestore(snap){
+  if(!Array.isArray(snap)) return;
+  snap.forEach(s=>{ const e=(DB.events||[]).find(x=>x&&x.id===s.id); if(e) e.chainId=s.chainId; });
+}
+/* Keep the data honest: a link is only real while its blocks still touch.
+   Every chain is re-walked in time order and split into the runs that are
+   still end to end; a run of one loses its chainId, a run that broke off gets
+   its own. Called from save(), so no write path can leave a dangling link. */
+function lpRepairChains(){
+  try{
+    if(typeof DB==='undefined'||!Array.isArray(DB.events)) return false;
+    const chains=new Map();
+    DB.events.forEach(e=>{ if(e&&e.chainId){ if(!chains.has(e.chainId)) chains.set(e.chainId,[]); chains.get(e.chainId).push(e); } });
+    let changed=false;
+    chains.forEach(members=>{
+      if(members.length<2){ members.forEach(e=>{ delete e.chainId; }); changed=true; return; }
+      const origId=members[0].chainId;
+      const sorted=members.slice().sort((a,b)=>lpAbsMinute(a)-lpAbsMinute(b));
+      const runs=[]; let run=[sorted[0]];
+      for(let i=1;i<sorted.length;i++){
+        if(lpBlocksTouch(sorted[i-1],sorted[i])) run.push(sorted[i]);
+        else { runs.push(run); run=[sorted[i]]; }
+      }
+      runs.push(run);
+      if(runs.length===1) return; // still one end-to-end run
+      changed=true;
+      runs.forEach((r,i)=>{
+        const id=(i===0?origId:uid());
+        r.forEach(m=>{ m.chainId=id; });
+        if(r.length===1) delete r[0].chainId;
+      });
+    });
+    return changed;
+  }catch(_){ return false; } // never let the guard break a save
+}
+/* The confirmation highlight: both blocks (and their stitch) light up for a
+   moment so «ادغام انجام شد» is visible without any banner across the page. */
+let lpChainFlashState=null, lpChainFlashTimer=0;
+function lpChainFlash(ids){
+  lpChainFlashState={ids:(ids||[]).filter(Boolean), until:Date.now()+3600};
+  clearTimeout(lpChainFlashTimer);
+  lpChainFlashTimer=setTimeout(()=>{ lpChainFlashState=null; lpCalRenderSig=''; renderCalendar(); },3700);
+}
+/* v24.21 — with the message popup gone, a refused drop has to be visible:
+   the blocks that were being moved flash red for a moment (the sheet that is
+   open instead gets a shake, lpNudgeFeedback). */
+let lpRefuseTimer=0;
+function lpRefuseDrop(ids){
+  renderCalendar();
+  const list=(ids||[]).filter(Boolean);
+  const els=[...document.querySelectorAll('#weekGrid .ev-block')].filter(b=>list.indexOf(b.dataset.eventId)>=0);
+  els.forEach(b=>{ b.classList.remove('lp-drop-refused'); void b.offsetWidth; b.classList.add('lp-drop-refused'); });
+  clearTimeout(lpRefuseTimer);
+  lpRefuseTimer=setTimeout(()=>els.forEach(b=>b.classList.remove('lp-drop-refused')),1000);
+  try{ if(navigator.vibrate) navigator.vibrate([10,40,10]); }catch(_){}
+}
+function mergeBlockBelow(){
+  const ctx=window.__eventActionCtx; if(!ctx) return;
+  const ev=DB.events.find(x=>x.id===ctx.eventId); if(!ev) return closeModal('eventActionModalBg');
+  const below=lpBlockBelow(ev,ctx.dayIdx);
+  // both already stitched (careful: two missing chainIds are also «equal»)
+  if(!below||(ev.chainId&&ev.chainId===below.ev.chainId)){ closeModal('eventActionModalBg'); return; }
+  const other=below.ev;
+  const undo=lpCaptureEventUndo(ev);            // before a single field is written
+  const union=new Set([ev.chainId, other.chainId].filter(Boolean));
+  const chainId=ev.chainId||other.chainId||uid();
+  DB.events.forEach(e=>{ if(e&&e.chainId&&union.has(e.chainId)) e.chainId=chainId; });
+  ev.chainId=chainId; other.chainId=chainId;
+  if(undo) undo.affected=DB.events.filter(x=>x&&x.chainId===chainId&&x.id!==ev.id)
+    .map(x=>({id:x.id,before:JSON.parse(JSON.stringify(x))}));
+  window.__eventActionCtx=null;
+  closeModal('eventActionModalBg');
+  lpEventUndoRecord=undo;
+  lpChainFlash([ev.id, other.id]); // before the render, so the highlight lands on it
+  save(); rescheduleAllEventReminders(); renderCalendar();
+  lpAnnounceEventChange(`🔗 «${esc(ev.title)}» و «${esc(other.title)}» ادغام شدند — حالا پشت سر هم و با هم جابه‌جا می‌شوند`);
+}
+function unlinkBlockBelow(){
+  const ctx=window.__eventActionCtx; if(!ctx) return;
+  const ev=DB.events.find(x=>x.id===ctx.eventId); if(!ev) return closeModal('eventActionModalBg');
+  const linked=lpLinkedBelow(ev,ctx.dayIdx);
+  if(!linked){ closeModal('eventActionModalBg'); return; }
+  const undo=lpCaptureEventUndo(ev);
+  const members=DB.events.filter(x=>x&&x.chainId===ev.chainId).sort((a,b)=>lpAbsMinute(a)-lpAbsMinute(b));
+  const cut=lpAbsMinute(ev);
+  if(undo) undo.affected=members.filter(x=>x.id!==ev.id).map(x=>({id:x.id,before:JSON.parse(JSON.stringify(x))}));
+  // everything at or above this block keeps the link; the run below gets its
+  // own (or none, when it is left with a single block)
+  const rest=members.filter(x=>lpAbsMinute(x)>cut);
+  const restId=rest.length>1?uid():null;
+  rest.forEach(x=>{ if(restId) x.chainId=restId; else delete x.chainId; });
+  window.__eventActionCtx=null;
+  closeModal('eventActionModalBg');
+  lpEventUndoRecord=undo;
+  save(); rescheduleAllEventReminders(); renderCalendar();
+  lpAnnounceEventChange(`✂️ «${esc(ev.title)}» و «${esc(linked.ev.title)}» از هم جدا شدند`);
+}
 function onEventBlockClick(eventId, dayIdx){
   const ev = DB.events.find(x=>x.id===eventId); if(!ev) return;
   window.__eventActionCtx = { eventId, dayIdx };
@@ -4802,6 +5032,21 @@ function onEventBlockClick(eventId, dayIdx){
     const desc=eventDesc(ev);
     descEl.textContent=desc;
     descEl.style.display=desc?'block':'none';
+  }
+  /* v24.21 — the link actions belong to the UPPER block only: «ادغام بلوک
+     پایینی» appears when a block sits end to end under this one, and turns
+     into «جداسازی» once they are stitched. */
+  const below=lpBlockBelow(ev,dayIdx);
+  const linked=(below&&ev.chainId&&below.ev.chainId===ev.chainId)?below:null;
+  const mergeBtn=document.getElementById('mergeBelowBtn');
+  if(mergeBtn) mergeBtn.style.display=(below&&!linked)?'flex':'none';
+  const unlinkBtn=document.getElementById('unlinkBelowBtn');
+  if(unlinkBtn) unlinkBtn.style.display=linked?'flex':'none';
+  const chainLbl=document.getElementById('chainActLbl');
+  if(chainLbl) chainLbl.style.display=below?'block':'none';
+  const mates=lpChainMembers(ev);
+  if(mates.length&&meta){
+    meta.innerHTML+=`<div class="lp-event-trait-summary"><span class="lp-difficulty-dot" style="background:var(--neon)" aria-hidden="true"></span>🔗 متصل به «${esc(mates[0].title)}» — با هم جابه‌جا می‌شوند</div>`;
   }
   openModal('eventActionModalBg');
 }
@@ -4840,9 +5085,11 @@ function copyEventOccurrence(){
   const copy={...ev,id,days:slot.days,startMin:slot.startMin,endMin:slot.endMin,
     startHour:Math.floor(slot.startMin/60),endHour:Math.min(24,Math.floor(slot.endMin/60))};
   delete copy.day;
+  delete copy.chainId; // v24.21 — a copy starts its own life, never inside the source's run
   DB.events.push(copy);
   window.__eventActionCtx=null;
   closeModal('eventActionModalBg');
+  lpEventUndoRecord={at:Date.now(), run:()=>{ DB.events=DB.events.filter(x=>x&&x.id!==id); }};
   save();
   renderCalendar();
   rescheduleAllEventReminders();
@@ -4853,7 +5100,7 @@ function copyEventOccurrence(){
     lpSmoothScrollToY(window.scrollY+rect.top-window.innerHeight*0.38);
     setTimeout(()=>block.classList.remove('lp-event-copy-highlight'),4000);
   }
-  toast(`📋 کپی در ${dayNames[slot.days[0]]} ساعت ${formatTimeMinutes(slot.startMin)} قرار گرفت`);
+  lpAnnounceEventChange(`📋 کپی در ${dayNames[slot.days[0]]} ساعت ${formatTimeMinutes(slot.startMin)} قرار گرفت`);
 }
 function startEditEvent(){
   const ctx=window.__eventActionCtx;if(!ctx)return;
@@ -4906,23 +5153,45 @@ function startEditEventThisDay(){
 }
 function deleteEventDay(){
   const ctx = window.__eventActionCtx; if(!ctx) return;
+  const dayIdx=ctx.dayIdx;
   const ev = DB.events.find(x=>x.id===ctx.eventId); if(!ev) return;
-  const days = eventDays(ev).filter(d=>d!==ctx.dayIdx);
+  const before=JSON.parse(JSON.stringify(ev));   // v24.21 — one step back
+  const chainSnap=lpChainSnapshotAround(ev);
+  const days = eventDays(ev).filter(d=>d!==dayIdx);
   if(days.length){ ev.days = days; delete ev.day; }
   else { DB.events = DB.events.filter(x=>x.id!==ev.id); }
   window.__eventActionCtx = null;
   closeModal('eventActionModalBg');
+  lpEventUndoRecord={at:Date.now(), run:()=>{
+    const j=DB.events.findIndex(x=>x&&x.id===before.id);
+    if(j>=0) DB.events[j]=before; else DB.events.push(before);
+    lpChainRestore(chainSnap);
+  }};
   save();
   rescheduleAllEventReminders();
+  lpAnnounceEventChange(`🗑️ ${dayNames[dayIdx]} «${esc(before.title)}» حذف شد`);
 }
 function deleteWholeEvent(){
   const ctx = window.__eventActionCtx; if(!ctx) return;
-  DB.events = DB.events.filter(x=>x.id!==ctx.eventId);
+  const ev=DB.events.find(x=>x&&x.id===ctx.eventId);
   window.__eventActionCtx = null;
   closeModal('eventActionModalBg');
+  if(ev){
+    const before=JSON.parse(JSON.stringify(ev)); // v24.21 — one step back
+    const idx=DB.events.indexOf(ev);
+    const chainSnap=lpChainSnapshotAround(ev);
+    DB.events = DB.events.filter(x=>x.id!==ctx.eventId);
+    lpEventUndoRecord={at:Date.now(), run:()=>{
+      if(DB.events.some(x=>x&&x.id===before.id)) return;
+      DB.events.splice(Math.max(0,Math.min(idx,DB.events.length)),0,before);
+      lpChainRestore(chainSnap);
+    }};
+  }else{
+    DB.events = DB.events.filter(x=>x.id!==ctx.eventId);
+  }
   save();
   rescheduleAllEventReminders();
-  toast('🗑️ کل رویداد حذف شد');
+  lpAnnounceEventChange('🗑️ کل رویداد حذف شد');
 }
 /* v24.12 — activate / deactivate an event from its action menu.
    Deactivating keeps the event (and its time slot) in the data but fades it
@@ -4935,13 +5204,15 @@ function toggleEventActive(){
   const ctx = window.__eventActionCtx; if(!ctx) return;
   const ev = DB.events.find(x=>x.id===ctx.eventId); if(!ev) return;
   if(lpEventActive(ev)){
+    const undo=lpCaptureEventUndo(ev); // v24.21 — a status change is one step back too
     ev.active=false;
     window.__eventActionCtx=null;
     closeModal('eventActionModalBg');
+    lpEventUndoRecord=undo;
     save();
     rescheduleAllEventReminders();
     renderCalendar();
-    toast(`💤 «${esc(ev.title)}» غیر فعال شد — در تقویم محو است`);
+    lpAnnounceEventChange(`💤 «${esc(ev.title)}» غیر فعال شد — در تقویم محو است`);
     return;
   }
   const conflict=lpCandidateConflicts({title:ev.title,days:eventDays(ev),startMin:eventStartMinutes(ev),endMin:eventEndMinutes(ev)},
@@ -4950,13 +5221,15 @@ function toggleEventActive(){
     toast(`⚠️ این زمان با «${esc(conflict.title)}» تداخل دارد؛ اول آن رویداد را جابه‌جا کن یا غیر فعال کن`);
     return;
   }
+  const undo=lpCaptureEventUndo(ev);
   ev.active=true;
   window.__eventActionCtx=null;
   closeModal('eventActionModalBg');
+  lpEventUndoRecord=undo;
   save();
   rescheduleAllEventReminders();
   renderCalendar();
-  toast(`✅ «${esc(ev.title)}» فعال شد — دوباره در تقویم دیده می‌شود`);
+  lpAnnounceEventChange(`✅ «${esc(ev.title)}» فعال شد — دوباره در تقویم دیده می‌شود`);
 }
 
 /* ============ v12.1 — EVENT/TASK COLORS, CATEGORIES & DRAG-AND-DROP ============ */
@@ -5507,11 +5780,60 @@ function lpBeginDrag(e, el, ev, dayIdx, shift, firstMove){
     dur:Math.max(15, eventEndMinutes(ev)-eventStartMinutes(ev)),
     lastCol:null, dropCol:-1, ghostLabelTxt:'', fitCache:null, ghostFit:false };
   lpDragState.drag=d;
+  lpPrepareChainGhosts(d); // v24.21 — a linked run travels as one
   d.cleanup=lpDragBindPointer(e.pointerId,lpQueueDragMove,lpDragEnd,lpDragCancel);
   lpRefreshDragGeom(d);
   document.addEventListener('touchmove', lpBlockScroll, {passive:false});
   lpDragMove(firstMove||e);
   lpAutoscrollStep(d);
+}
+/* ============ v24.21 — DRAGGING A LINKED RUN AS ONE ============
+   Besides the ghost of the block under the finger, one dashed preview ghost
+   per partner is created up front. The run never changes shape while it is
+   dragged, so every partner keeps a FIXED vertical offset from the main
+   ghost: what you see while the finger is down is exactly what lands. The
+   same offsets tell the drop how far the run reaches above and below the
+   anchor, so the ghost can never be parked somewhere the rest of the run
+   would not fit either. */
+function lpPrepareChainGhosts(d){
+  d.chainGhosts=[]; d.chainLen=1; d.chainAbove=0; d.chainBelow=0;
+  const ev=d.evRef;
+  if(!ev||!ev.chainId) return;
+  const members=lpChainMembers(ev);
+  if(!members.length) return;
+  d.chainLen=members.length+1;
+  const anchor=calEventPlacements(ev).find(p=>p.col===d.originCol);
+  const anchorFrom=anchor?anchor.from:d.originStart;
+  const anchorTo=anchor?anchor.to:d.originStart+d.dur;
+  members.forEach(m=>{
+    const p=calEventPlacements(m).find(q=>q.col===d.originCol);
+    if(!p) return;
+    d.chainAbove=Math.max(d.chainAbove, anchorFrom-p.from);
+    d.chainBelow=Math.max(d.chainBelow, p.to-anchorTo);
+    const g=document.createElement('div');
+    g.className='ev-ghost lp-ghost-off';
+    g.setAttribute('aria-hidden','true');
+    d.chainGhosts.push({el:g, off:(p.from-anchorFrom)/60*CAL_PX_HOUR,
+      h:Math.max(10,(p.to-p.from)/60*CAL_PX_HOUR-2)});
+  });
+}
+/* Keep the partner previews glued to the main ghost: same column, same top
+   plus their own offset, hidden whenever they would fall outside the drawn
+   grid (06:00–03:00) or whenever the main ghost itself is hidden. */
+function lpSyncChainGhosts(d, show){
+  const gs=d.chainGhosts;
+  if(!gs||!gs.length) return;
+  const parent=d.ghost.parentElement;
+  const hi=(CAL_END_HOUR-CAL_START_HOUR)*CAL_PX_HOUR;
+  if(!show||d.dropCol<0||!parent){ gs.forEach(g=>g.el.classList.add('lp-ghost-off')); return; }
+  const base=parseFloat(d.ghost.style.top)||0;
+  gs.forEach(g=>{
+    if(g.el.parentElement!==parent) parent.appendChild(g.el);
+    const top=base+g.off;
+    g.el.style.top=top+'px';
+    g.el.style.height=g.h+'px';
+    g.el.classList.toggle('lp-ghost-off', top<-1 || top+g.h>hi+1);
+  });
 }
 /* v21.9 — snapshot the column geometry once per drag. Column x-ranges never
    change while a finger is down (only a rotation/resize can move them), so the
@@ -5565,12 +5887,16 @@ function lpDragMove(e){
   d.clone.style.transform=`translate3d(${tx}px,${ty}px,0) scale(${d.scale})`;
   const target=lpColumnAtX(d,d.lastX);
   const raw=d.originStart+lpCalDeltaY(d)/CAL_PX_HOUR*60;
-  const maxStart=CAL_END_HOUR*60 - Math.min(d.dur,CAL_SPAN_MIN);
+  /* v24.21 — a linked run is rigid: the ghost may not be parked where the
+     partners would fall off the top or bottom of the grid. chainAbove /
+     chainBelow are how far the run reaches past the block under the finger. */
+  const maxStart=CAL_END_HOUR*60 - Math.min(d.dur,CAL_SPAN_MIN) - (d.chainBelow||0);
   // A hold or a sideways move must not round a hand-entered time (e.g. 10:07).
   const min=Math.abs(raw-d.originStart)<CAL_SNAP_MIN/2 ? d.originStart
-    : Math.max(CAL_START_HOUR*60, Math.min(maxStart, Math.round(raw/CAL_SNAP_MIN)*CAL_SNAP_MIN));
+    : Math.max(CAL_START_HOUR*60 + (d.chainAbove||0), Math.min(maxStart, Math.round(raw/CAL_SNAP_MIN)*CAL_SNAP_MIN));
   const atOrigin=target===d.originCol && min===d.originStart;
   d.curDay=target;
+  const chained=d.chainLen>1; // v24.21 — no fit, no stack: a run moves whole
   /* v24.5 — the ghost previews the same «fit into the gap» the drop applies, so
      the block is already the size and position it will land in. Cached per
      snapped slot: crossing the grid costs a few comparisons, not a DB scan.
@@ -5578,7 +5904,7 @@ function lpDragMove(e){
      its exact start, so the ghost shows that same snapped position. */
   const fitKey=`${target}:${min}`;
   if(!d.fitCache||d.fitCache.key!==fitKey){
-    const check=target!=null && !atOrigin;
+    const check=target!=null && !atOrigin && !chained;
     d.fitCache={key:fitKey, inactiveHit:check?lpInactivePlacementAt(target,min):null,
       value:check?lpFitEventInGap(target,min,d.dur,d.evRef.id):null};
   }
@@ -5591,6 +5917,7 @@ function lpDragMove(e){
   if(target==null){
     // hide instead of remove/append: re-entering the grid must not rebuild it
     d.ghost.classList.add('lp-ghost-off');
+    lpSyncChainGhosts(d,false); // v24.21 — the partners hide with it
     if(d.dropCol!==-1){ d.cols[d.dropCol]?.classList.remove('lp-drop-target'); d.dropCol=-1; }
     return;
   }
@@ -5624,6 +5951,7 @@ function lpDragMove(e){
     d.ghost.style.top=((shownStart-CAL_START_HOUR*60)/60*CAL_PX_HOUR)+'px';
     d.ghost.style.height=(atOrigin?d.h:Math.max(10, shownDur/60*CAL_PX_HOUR-2))+'px';
   }
+  lpSyncChainGhosts(d,true); // v24.21 — the run previews as a whole
 }
 function lpAutoscrollStep(d){
   if(lpDragState.drag!==d) return;
@@ -5639,6 +5967,7 @@ function lpDragCleanup(keepClone=false){
     if(d.raf) cancelAnimationFrame(d.raf);
     if(!keepClone) d.clone.remove();
     d.ghost.remove();
+    (d.chainGhosts||[]).forEach(g=>g.el.remove()); // v24.21 — partner previews
     d.el.classList.remove('lp-dragging-src');
     if(d.dropCol>=0) d.cols[d.dropCol]?.classList.remove('lp-drop-target');
     document.querySelectorAll('#weekGrid .lp-cal-day.lp-drop-target').forEach(c=>c.classList.remove('lp-drop-target'));
@@ -5688,8 +6017,101 @@ function lpRelocateEventOccurrence(ev,fromDay,toDay,startMin,endMin){
    DEACTIVATED event, the caller snaps the block onto the faded one's exact
    start and hands the move to the normal path with the faded event excluded
    from the collision check. stackMsg replaces the usual «moved» announcement. */
+/* ============ v24.21 — MOVING A LINKED RUN ============
+   A run is moved as ONE rigid piece: the anchor is translated by a number of
+   minutes and every member is translated by the same amount, so the blocks
+   stay exactly as end to end as they were. There is no fit-into-the-gap, no
+   swap and no stack for a run — and if the translation would put any member
+   off the drawn grid or on top of another block, the drop is REFUSED and
+   nothing moves (the blocks flash red). A run that silently broke apart
+   would be far worse than a drop that does nothing. */
+function lpAbsToSlot(abs){
+  const week=7*1440;
+  const a=((abs%week)+week)%week;
+  return {day:Math.floor(a/1440), min:a%1440};
+}
+function lpWritePlan(t){
+  const m=t.m;
+  m.days=[t.day]; delete m.day;
+  m.startMin=t.min; m.endMin=t.min+t.dur;
+  m.startHour=Math.floor(t.min/60);
+  m.endHour=Math.min(24,Math.floor((t.min+t.dur)/60));
+}
+function lpApplyChainDrag(ev, toCol, newStart){
+  const members=[ev].concat(lpChainMembers(ev));
+  const dur=Math.max(15, eventEndMinutes(ev)-eventStartMinutes(ev));
+  const requested=Math.max(CAL_START_HOUR*60, Math.min(CAL_END_HOUR*60-Math.min(dur,CAL_SPAN_MIN), newStart));
+  const slot=calNormalizeSlot(toCol, requested);
+  const delta=(slot.day*1440+slot.min) - lpAbsMinute(ev);
+  if(delta===0){ renderCalendar(); return; } // dropped back where it was
+  const plan=members.map(m=>{
+    const d0=lpAbsMinute(m);
+    const nd=lpAbsToSlot(d0+delta);
+    return {m, day:nd.day, min:nd.min, dur:Math.max(15,eventEndMinutes(m)-eventStartMinutes(m))};
+  });
+  const ids=members.map(m=>m.id);
+  const others=DB.events.filter(x=>x&&ids.indexOf(x.id)<0);
+  /* Trial run first: write the plan, look at the world it creates, then put
+     every field back exactly as it was. Only a clean world is committed. */
+  const snap=members.map(m=>({m,
+    hadDays:Array.isArray(m.days), days:Array.isArray(m.days)?m.days.slice():null,
+    hadDay:Object.prototype.hasOwnProperty.call(m,'day'), day:m.day,
+    s:m.startMin, e:m.endMin, sh:m.startHour, eh:m.endHour}));
+  let problem=null;
+  try{
+    plan.forEach(lpWritePlan);
+    for(const t of plan){ // (a) still drawn at all — nothing may fall into the 03:00–06:00 hole
+      if(!calEventPlacements(t.m).length){ problem='grid'; break; }
+    }
+    if(!problem){ // (b) the members never overlap each other
+      outer: for(let i=0;i<plan.length;i++){
+        for(let j=i+1;j<plan.length;j++){
+          for(const a of calEventPlacements(plan[i].m)){
+            for(const b of calEventPlacements(plan[j].m)){
+              if(a.col===b.col&&a.from<b.to&&b.from<a.to){ problem='self'; break outer; }
+            }
+          }
+        }
+      }
+    }
+    if(!problem){ // (c) never on top of a live block
+      for(const t of plan){
+        if(lpCandidateConflicts({title:t.m.title,days:[t.day],startMin:t.min,endMin:t.min+t.dur},others)){ problem='live'; break; }
+      }
+    }
+    if(!problem){ // (d) never on top of a faded block either
+      for(const t of plan){
+        for(const pl of calEventPlacements(t.m)){
+          const hit=lpInactiveOverlapAt(pl.col,pl.from,pl.to);
+          if(hit&&ids.indexOf(hit.ev.id)<0){ problem='faded'; break; }
+        }
+        if(problem) break;
+      }
+    }
+  }finally{
+    snap.forEach(s=>{
+      if(s.hadDays) s.m.days=s.days; else delete s.m.days;
+      if(s.hadDay) s.m.day=s.day; else delete s.m.day;
+      s.m.startMin=s.s; s.m.endMin=s.e; s.m.startHour=s.sh; s.m.endHour=s.eh;
+    });
+  }
+  if(problem){ lpRefuseDrop(ids); return; }
+  const undo=lpCaptureEventUndo(ev); // before the plan is written for real
+  if(undo) undo.affected=members.filter(m=>m!==ev).map(m=>({id:m.id,before:JSON.parse(JSON.stringify(m))}));
+  plan.forEach(lpWritePlan);
+  lpEventUndoRecord=undo;
+  save(); rescheduleAllEventReminders(); renderCalendar();
+  const first=plan[0];
+  lpAnnounceEventChange(`🔗 «${esc(ev.title)}» با ${toFaDigits(members.length-1)} بلوک متصلش جابه‌جا شد — ${calClockLabel(first.min)} تا ${calClockLabel(first.min+first.dur)}`);
+}
 function lpApplyEventDrag(evRef, fromDay, toCol, newStart, stackOnId, stackMsg){
   const ev=DB.events.find(x=>x.id===evRef.id)||evRef;
+  /* v24.21 — a linked run never swaps, shrinks or stacks: it is handed to
+     lpApplyChainDrag, which moves all of it or none of it. */
+  if(!stackOnId && ev.chainId && eventDays(ev).length===1 && lpChainMembers(ev).length){
+    lpApplyChainDrag(ev, toCol, newStart);
+    return;
+  }
   const dur=Math.max(15, eventEndMinutes(ev)-eventStartMinutes(ev));
   const requested=Math.max(CAL_START_HOUR*60, Math.min(CAL_END_HOUR*60-Math.min(dur,CAL_SPAN_MIN), newStart));
   /* v24.5 — dropping into the free stretch between two blocks takes that whole
@@ -5750,7 +6172,24 @@ function lpApplyEventDrag(evRef, fromDay, toCol, newStart, stackOnId, stackMsg){
     // must never silently rewrite the rest of its series.
     if(!conflict.id||eventDays(conflict).length!==1){
       toast(`⚠️ «${esc(conflict.title)}» تکرارشونده است؛ برای جابه‌جایی اول همان روز را جدا کن`);
-      renderCalendar();
+      lpRefuseDrop([ev.id]);
+      return;
+    }
+    /* v24.21 — a series dropped on a slot that clashes with one of its OTHER
+       days must not swap: the swap would teleport that block onto this day.
+       Refuse it (and flash) instead of rewriting a day the user never
+       touched. */
+    if(eventDays(conflict).indexOf(toDay)<0){
+      toast(`⚠️ «${esc(conflict.title)}» در روز دیگری با این رویداد تداخل دارد`);
+      lpRefuseDrop([ev.id]);
+      return;
+    }
+    /* v24.21 — a swap may never yank ONE block out of a linked run: the run
+       would silently fall apart behind the user's back. Refuse it (and flash
+       both); the run itself moves as a whole, or it is unlinked first. */
+    if(conflict.chainId&&lpChainMembers(conflict).length){
+      toast(`⚠️ «${esc(conflict.title)}» به بلوک‌های متصل وصل است؛ اول خودِ آن‌ها را جابه‌جا کن یا جدا کن`);
+      lpRefuseDrop([ev.id,conflict.id]);
       return;
     }
     const sourceStart=eventStartMinutes(ev);
@@ -5763,7 +6202,7 @@ function lpApplyEventDrag(evRef, fromDay, toCol, newStart, stackOnId, stackMsg){
     if(targetConflict||secondConflict||candidatesClash){
       const blocker=targetConflict||secondConflict||conflict;
       toast(`⚠️ این جابه‌جایی با «${esc(blocker.title)}» تداخل چندگانه دارد`);
-      renderCalendar();
+      lpRefuseDrop([ev.id]);
       return;
     }
     const undo=lpCaptureEventUndo(ev);
@@ -5839,8 +6278,9 @@ function lpApplyEventDrag(evRef, fromDay, toCol, newStart, stackOnId, stackMsg){
    Now the record describes only the event the gesture touched — plus the
    occurrence a split created, which undo removes again — the button is a real
    tap target wired by delegation on #toast (no inline handler to lose), and the
-   step expires together with the toast that offers it. */
-let lpEventUndoRecord=null;
+   step expires together with the toast that offers it.
+   v24.21: `lpEventUndoRecord` itself is declared at the very top of this file
+   so that toast() may read it at any time. */
 function lpCaptureEventUndo(ev){
   try{ return { at:Date.now(), id:ev.id, before:JSON.parse(JSON.stringify(ev)), removedIds:[] }; }
   catch(_){ return null; }
@@ -5856,6 +6296,16 @@ function lpUndoEventResize(){
   lpEventUndoRecord=null; // one shot: a second tap can never undo something older
   if(!rec){ toast('⚠️ چیزی برای بازگرداندن نیست'); return; }
   if(Date.now()-rec.at>LP_UNDO_WINDOW_MS){ toast('⚠️ مهلت بازگرداندن تمام شد'); return; }
+  /* v24.21 — actions that are not a plain time change (a delete, a copy, a
+     link) describe their own way back. Same pill, same one-shot window. */
+  if(typeof rec.run==='function'){
+    try{ rec.run(); }catch(_){ toast('⚠️ بازگرداندن انجام نشد'); return; }
+    save();
+    rescheduleAllEventReminders();
+    renderCalendar();
+    toast('↩️ برگردانده شد');
+    return;
+  }
   const list=Array.isArray(DB.events)?DB.events:null;
   const i=list?list.findIndex(x=>x&&x.id===rec.id):-1;
   if(i<0){ toast('⚠️ این رویداد دیگر وجود ندارد؛ بازگردانده نشد'); return; }
@@ -6136,10 +6586,15 @@ function lpApplyEventResize(evRef, dayIdx, shift, gridFrom, gridTo, edge){
   const conflict=lpResizeConflict(r);
   if(conflict){
     toast(`⚠️ «${esc(conflict.title)}» مانع این تغییر است؛ ساعت‌ها تداخل دارند`);
-    renderCalendar();
+    lpRefuseDrop([ev.id]); // v24.21 — visible refusal, no banner across the page
     return;
   }
   const undo=lpCaptureEventUndo(ev); // before anything is mutated
+  /* v24.21 — a resize that pulls a block away from its partner breaks the
+     stitch (save() → lpRepairChains). Snapshot the partners now so one undo
+     brings the time AND the link back together. */
+  const chainMates=ev.chainId?lpChainMembers(ev):[];
+  if(undo&&chainMates.length) undo.affected=chainMates.map(m=>({id:m.id,before:JSON.parse(JSON.stringify(m))}));
   const days=eventDays(ev);
   const multiDay=days.length>1;
   if(multiDay){
@@ -6258,7 +6713,7 @@ function lpCalendarSig(){
   try{
     return (DB.events||[]).map(e=>[e.id,e.title,eventStartMinutes(e),eventEndMinutes(e),
       eventDays(e).join(','),e.cat||'',e.color||'',e.difficulty||'',
-      lpEventActive(e)?'1':'0',e.reminder?'1':'0'].join(':')).join('|')
+      lpEventActive(e)?'1':'0',e.reminder?'1':'0',e.chainId||''].join(':')).join('|')
       + '#' + (document.documentElement.getAttribute('data-theme')||'')
       + '#' + window.innerWidth + '#' + document.documentElement.classList.contains('lp-phone')
       + '#' + document.documentElement.style.getPropertyValue('--lp-ui-scale')
@@ -6386,8 +6841,41 @@ function renderCalendar(){
       attachEventResize(el,e,d,shift,from,to);
       el.onclick=()=>onEventBlockClick(e.id,d);
       col.appendChild(el);
+      /* v24.21 — the dashed stitch. It belongs to the LOWER block and is only
+         drawn while its partner ends exactly where this one starts, so the
+         connector can never lie about the link. */
+      if(!inactive && e.chainId){
+        let upper=null;
+        for(const m of DB.events){
+          if(!m||m===e||m.chainId!==e.chainId||!lpEventActive(m)) continue;
+          if(calEventPlacements(m).some(q=>q.col===colIdx&&q.to===from)){ upper=m; break; }
+        }
+        if(upper){
+          const stitch=document.createElement('div');
+          stitch.className='ev-chain-link';
+          stitch.dataset.upper=upper.id;
+          stitch.dataset.lower=e.id;
+          stitch.title=`🔗 «${upper.title}» و «${e.title}» متصل‌اند — با هم جابه‌جا می‌شوند`;
+          stitch.setAttribute('aria-hidden','true');
+          const boundary=(from-START*60)/60*PX_HOUR;
+          const maxTop=(CAL_END_HOUR-CAL_START_HOUR)*CAL_PX_HOUR-18;
+          stitch.style.top=Math.max(0,Math.min(boundary-9,maxTop))+'px';
+          col.appendChild(stitch);
+        }
+      }
     });
   });
+
+  /* v24.21 — the «ادغام انجام شد» highlight: both stitched blocks (and their
+     connector) light up for a moment, instead of a message over the page. */
+  if(lpChainFlashState){
+    if(Date.now()>lpChainFlashState.until) lpChainFlashState=null;
+    else{
+      const ids=lpChainFlashState.ids;
+      document.querySelectorAll('#weekGrid .ev-block').forEach(b=>{ if(ids.indexOf(b.dataset.eventId)>=0) b.classList.add('lp-chain-flash'); });
+      document.querySelectorAll('#weekGrid .ev-chain-link').forEach(l=>{ if(ids.indexOf(l.dataset.upper)>=0||ids.indexOf(l.dataset.lower)>=0) l.classList.add('lp-chain-flash'); });
+    }
+  }
 
   /* 03:00–06:00 is intentionally not drawn. If something lives in there, say
      so instead of letting the block quietly vanish from the week. */
@@ -6918,7 +7406,7 @@ applyCrisisTheme(DB.crisis.active);
 checkCriticalCrisis();
 
 /* ============ APP UPDATE CHECK ============ */
-const LP_APP_VERSION='24.20';
+const LP_APP_VERSION='24.21';
 let lpUpdateShown=false;
 function showLifePlannerUpdate(v){
   if(lpUpdateShown)return;

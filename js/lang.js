@@ -1787,6 +1787,27 @@
     PATTERNS.unshift([new RegExp('^📋 کپی در '+day[0]+' ساعت (\\d{2}:\\d{2}) قرار گرفت$'), '📋 Copy placed on '+day[1]+' at $1']);
   });
 
+  /* v24.21: linked calendar blocks («ادغام بلوک») — the two menu buttons and
+     the announcements that go with them (the message popup itself is gone;
+     #toast only ever shows the small «↩️ برگرداندن» pill). */
+  EXACT['🔗 اتصال بلوک‌ها'] = '🔗 Block links';
+  EXACT['🔗 ادغام بلوک پایینی'] = '🔗 Merge the block below';
+  EXACT['✂️ جداسازی بلوک پایینی'] = '✂️ Unlink the block below';
+  EXACT['⚠️ بازگرداندن انجام نشد'] = '⚠️ Could not undo that';
+  PATTERNS.unshift(
+    [/^🔗 «([\s\S]*?)» و «([\s\S]*?)» ادغام شدند — حالا پشت سر هم و با هم جابه‌جا می‌شوند$/,
+     '🔗 “$1” and “$2” are linked — they now travel back to back'],
+    [/^✂️ «([\s\S]*?)» و «([\s\S]*?)» از هم جدا شدند$/, '✂️ “$1” and “$2” are unlinked'],
+    [/^🔗 «([\s\S]*?)» با ([\s\S]*?) بلوک متصلش جابه‌جا شد — ([\s\S]*?) تا ([\s\S]*)$/,
+     '🔗 “$1” moved with its linked blocks — $3 to $4'],
+    [/^🗑️ ([\s\S]*?) «([\s\S]*?)» حذف شد$/, '🗑️ $1 “$2” was deleted'],
+    [/^⚠️ «([\s\S]*?)» در روز دیگری با این رویداد تداخل دارد$/,
+     '⚠️ “$1” clashes with this event on another day'],
+    [/^⚠️ «([\s\S]*?)» به بلوک‌های متصل وصل است؛ اول خودِ آن‌ها را جابه‌جا کن یا جدا کن$/,
+     '⚠️ “$1” is part of a linked run — move or unlink the run first'],
+    [/^🔗 متصل به «([\s\S]*?)» — با هم جابه‌جا می‌شوند$/, '🔗 Linked to “$1” — they move together']
+  );
+
   function compose(s, depth){
     if(depth > 3) return null;
 

@@ -1090,6 +1090,37 @@ html[data-theme="light"] .ev-block .ev-title{text-shadow:0 1px 0 rgba(255,255,25
 .ev-block.ev-inactive.event-tiny .ev-title{background:rgba(40,46,64,.85);}
 html[data-theme="light"] .ev-block.ev-inactive{opacity:.62;}
 .ev-block .ev-time{display:none!important;}.ev-block .ev-reminder{font-size:9px;line-height:1;margin-top:2px;opacity:.95;}
+
+/* ============ v24.21 — LINKED BLOCKS («ادغام بلوک») ============
+   The stitch between two blocks placed back to back: a dashed line in the few
+   pixels that separate them, so the pair reads as «two blocks that travel as
+   one» without ever becoming a single block (each keeps its own name). */
+.ev-chain-link{position:absolute; left:50%; width:2px; height:18px; margin-left:-1px; z-index:6;
+  pointer-events:none; border-radius:2px;
+  background:repeating-linear-gradient(to bottom, var(--neon) 0 5px, transparent 5px 10px);
+  filter:drop-shadow(0 0 4px rgba(0,229,255,.7));}
+/* «ادغام انجام شد» without a banner: both blocks light up and a small 🔗
+   badge sits on the stitch for the same moment. */
+.ev-block.lp-chain-flash{animation:lp-chain-flash 1.2s ease-in-out 3; z-index:9;
+  outline:2px solid var(--neon); outline-offset:-2px;
+  box-shadow:0 0 0 3px rgba(0,229,255,.32), 0 0 20px rgba(0,229,255,.55)!important;}
+@keyframes lp-chain-flash{50%{filter:brightness(1.5);}}
+.ev-chain-link.lp-chain-flash{animation:lp-chain-link-flash 1.2s ease-in-out 3;
+  filter:drop-shadow(0 0 9px rgba(0,229,255,.95));}
+@keyframes lp-chain-link-flash{50%{filter:drop-shadow(0 0 12px rgba(0,229,255,1));}}
+.ev-chain-link.lp-chain-flash::after{content:'🔗'; position:absolute; top:50%; left:50%;
+  transform:translate(-50%,-50%); font-size:11px; line-height:1; padding:2px 5px;
+  background:rgba(6,10,22,.94); border:1px solid var(--neon); border-radius:999px;
+  box-shadow:0 0 12px rgba(0,229,255,.7); animation:lp-chain-badge 1.2s ease-in-out 3;}
+@keyframes lp-chain-badge{50%{transform:translate(-50%,-50%) scale(1.2);}}
+/* a refused drop answers in red on the block itself — never in a banner */
+.ev-block.lp-drop-refused{animation:lp-refused .5s ease 2; z-index:9;
+  box-shadow:0 0 0 3px rgba(255,70,70,.5), 0 0 18px rgba(255,70,70,.5)!important;
+  border-color:rgba(255,90,90,.95)!important;}
+@keyframes lp-refused{50%{filter:brightness(1.45) saturate(1.4);}}
+/* the quiet «no» for a sheet that is open when an action is refused */
+@keyframes lp-nudge{25%{transform:translateX(-5px);}50%{transform:translateX(5px);}75%{transform:translateX(-3px);}}
+.lp-nudge{animation:lp-nudge .32s ease;}
 @media(max-width:700px){
 .lp-cal-header{grid-template-columns:32px repeat(7,minmax(0,1fr));}
 .lp-cal-body{grid-template-columns:32px minmax(0,1fr);}
@@ -1107,6 +1138,13 @@ html[data-theme="light"] .ev-block.ev-inactive{opacity:.62;}
 
 .toast{position:fixed; bottom:80px; left:50%; transform:translateX(-50%) translateY(20px); background:var(--panel2); border:1px solid var(--line2); padding:12px 20px; border-radius:12px; font-size:13px; font-weight:700; box-shadow:var(--shadow); z-index:300; opacity:0; transition:.25s; pointer-events:none; display:flex; align-items:center; gap:8px; max-width:min(92vw,540px); flex-wrap:wrap; justify-content:center; text-align:center; box-sizing:border-box;}
 .toast.show{opacity:1; transform:translateX(-50%) translateY(0);}
+/* v24.21 — no more message popup. The strip only ever becomes visible when it
+   carries the small «↩️ برگرداندن» button, and even then the words are clipped
+   out of sight: they stay in #toast (announcements, translation, anything
+   reading its text) but never cover the page again. */
+.toast.show{padding:6px 8px; border-radius:999px; gap:0;}
+.toast.show .lp-toast-msg, .toast.show .dp-undo-msg{position:absolute; width:1px; height:1px;
+  margin:-1px; padding:0; overflow:hidden; clip-path:inset(50%); white-space:nowrap; border:0;}
 
 /* no sidebar — bottom nav handles all screen sizes */
 .view{display:none;}
