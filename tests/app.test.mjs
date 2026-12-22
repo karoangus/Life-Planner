@@ -1159,7 +1159,7 @@ if (!useFallback) {
     v213.helpButtons === 11 && v213.slotAnchors === 10 &&
     v213.panels === 'dashboard,tasks,daily-checklist,calendar,habits,goals,rewards,notes,pomodoro,shop,skills,boss,yvy,city,profile,settings' &&
     /* v23.5: the tasks guide explains the new boss tab and the boss guide points at it */
-    v213.rowsPerPanel === '5,5,4,5,4,4,4,4,5,4,4,5,4,4,4,5', JSON.stringify(v213));
+    v213.rowsPerPanel === '5,5,4,6,4,4,4,4,5,4,4,5,4,4,4,5', JSON.stringify(v213));
   check('v21.3 the calendar intro is one quiet line and the guide kept the full gestures',
     v213.introChars < 90 && v213.guideKeepsGestures, JSON.stringify(v213));
   check('v21.3 opening the guide shows exactly one panel with the right action',
@@ -1580,7 +1580,7 @@ if (!useFallback) {
   check('v21.7 ten tabs, four rows each, and only one panel on screen',
     v215.tabs === 'dashboard,tasks,daily-checklist,calendar,habits,goals,rewards,notes,pomodoro,shop,skills,boss,yvy,city,profile,settings' &&
     /* v23.5: the tasks guide gained a row for the new boss tab, the boss guide one more */
-    v215.rowsPerPanel === '5,5,4,5,4,4,4,4,5,4,4,5,4,4,4,5' && v215.visiblePanels === 1, JSON.stringify(v215));
+    v215.rowsPerPanel === '5,5,4,6,4,4,4,4,5,4,4,5,4,4,4,5' && v215.visiblePanels === 1, JSON.stringify(v215));
   check('v21.7 each action lands in the real thing, and the shop one spends nothing',
     v215.pomoCtaStarted && v215.pomoCtaClosedGuide && v215.shopCtaOpenedOdds && v215.shopCtaSpentNothing &&
     v215.oddsListed && v215.skillsCtaWentToShop && v215.skillsCtaClosedGuide, JSON.stringify(v215));
@@ -3029,7 +3029,7 @@ if (!useFallback) {
     /* v23.5 added one row to the tasks guide and one to the boss guide;
        v24.11 added rows for the rewards / dashboard / calendar / pomodoro /
        settings features and rewrote the YVY one */
-    (indexHtml.match(/class="guide-row"/g) || []).length === 70 &&
+    (indexHtml.match(/class="guide-row"/g) || []).length === 71 &&
     (indexHtml.match(/class="guide-lead"/g) || []).length === 16 &&
     v213Js.includes("var SECTIONS = ['dashboard', 'tasks', 'daily-checklist', 'calendar'") &&
     v213Js.includes("'pomodoro', 'shop', 'skills', 'boss', 'yvy', 'city', 'profile', 'settings'"));

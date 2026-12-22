@@ -12,7 +12,7 @@
 </p>
 
 <p align="center">
-  <img src="https://img.shields.io/badge/نسخه-24.21-00e5ff?style=for-the-badge&logoColor=white" alt="Version 24.21" />
+  <img src="https://img.shields.io/badge/نسخه-24.22-00e5ff?style=for-the-badge&logoColor=white" alt="Version 24.22" />
   <img src="https://img.shields.io/badge/نوع_برنامه-PWA_آفلاین-2ee6a6?style=for-the-badge" alt="PWA Offline" />
   <img src="https://img.shields.io/badge/وابستگی-صفر_(Pure_JS)-8b6bff?style=for-the-badge" alt="Zero Dependencies" />
   <img src="https://img.shields.io/badge/حریم_خصوصی-LocalFirst_(100%25)-ff5470?style=for-the-badge" alt="Privacy First" />
@@ -333,6 +333,12 @@ npm test
 ---
 
 ## 🆕 تاریخچه تغییرات نسخه‌های اخیر
+
+### ✨ نسخه 24.22 — بلوک استراحت در تقویم
+
+- دکمهٔ ☕ بالای صفحهٔ تقویم (کنار 🏷️) رنگ بلوک استراحت را مشخص می‌کند؛ با انتخاب «استراحت» در فرم افزودن بلوک، یک بلوک رنگی بدون اسم با همان رنگ می‌سازی.
+- بلوک استراحت دقیقاً مثل بلوک عادی درگ‌اند‌دراپ می‌شود و مدتش کم‌وزیاد می‌شود؛ با زدن روی آن فقط زمان و توضیحات (چیکار کنی) را ویرایش می‌کنی — خبری از عنوان، دسته‌بندی، سختی و رنگ نیست.
+- نسخه به `24.22` و کش به `const CACHE_NAME = 'life-planner-cache-v121';` تغییر کرد.
 
 ### ✨ نسخه 24.21 — بلوک‌های متصل تقویم و پیام‌های بی‌صدا
 
