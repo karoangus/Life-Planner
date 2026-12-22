@@ -6954,18 +6954,20 @@ function renderCalendar(){
       else if(e.reminder) hint.push('یادآور فعال');
       if(eventDesc(e)) hint.push('توضیح دارد');
       /* The hover text still names the block «استراحت» — the stored title is
-         only an internal label; the block itself shows nothing (v24.22). */
+         only an internal label (v24.22). */
       el.title=`${isRest?'☕ استراحت':e.title} — ${dayNames[d]} ${calClockLabel(s)} تا ${calClockLabel(en)}${hint.length?` · ${hint.join(' · ')}`:''} · لبه را نگه دار و بکش تا زمانش عوض شود؛ وسط را بکش تا جابه‌جا شود`;
       const difficulty=lpEventDifficulty(e);
+      /* v24.23 — a rest block shows the SAME fixed word on every block:
+         «استراحت», written there for good — the edit sheet has no title
+         field, so the label can never be changed. .ev-title is user content
+         for the language layer, so the built-in word is translated here. */
+      const restLabel=(typeof window.lpTranslate==='function')?window.lpTranslate('استراحت'):'استراحت';
+      el.innerHTML=`<span class="ev-title">${esc(isRest?restLabel:e.title)}</span>`;
       if(isRest){
-        el.innerHTML='';
         el.setAttribute('aria-label',`بلوک استراحت — ${dayNames[d]} ${calClockLabel(s)} تا ${calClockLabel(en)}`);
-      }else{
-        el.innerHTML=`<span class="ev-title">${esc(e.title)}</span>`;
-        if(difficulty){
-          el.classList.add(`ev-difficulty-${e.difficulty}`);
-          el.setAttribute('aria-label',`${e.title} — سختی: ${difficulty.label}`);
-        }
+      }else if(difficulty){
+        el.classList.add(`ev-difficulty-${e.difficulty}`);
+        el.setAttribute('aria-label',`${e.title} — سختی: ${difficulty.label}`);
       }
       /* A rest block wears the ONE shared color; it never has its own. */
       const ecol=isRest?lpRestColor():eventColor(e);
@@ -7549,7 +7551,7 @@ applyCrisisTheme(DB.crisis.active);
 checkCriticalCrisis();
 
 /* ============ APP UPDATE CHECK ============ */
-const LP_APP_VERSION='24.22';
+const LP_APP_VERSION='24.23';
 let lpUpdateShown=false;
 function showLifePlannerUpdate(v){
   if(lpUpdateShown)return;

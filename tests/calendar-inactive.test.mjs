@@ -127,6 +127,22 @@ try{
   /* ---------- 2. drag another event onto the faded one: clean stack ---------- */
   await page.evaluate(()=>{ document.querySelector('#weekGrid .lp-cal-wrap').scrollIntoView({block:'start'}); });
   await new Promise(resolve=>setTimeout(resolve,100));
+  /* v24.23 — every save kicks off the 480ms scroll-to-calendar animation, and it
+     can still be running right here. Measuring while the window moves leaves the
+     press ~1px off center: on a 30-minute block the title band is only dy 10–13
+     (pixel-center hit-testing sends dy ≥ 13.5 to the bottom resize strip), so a
+     drifting center press turns this move into an edge resize — the drop then
+     clips to {840,855} instead of stacking at {600,630}. Wait for scrollY to
+     settle before measuring the gesture. */
+  {
+    let last=-1, stableSince=Date.now();
+    const deadline=Date.now()+5000;
+    while(Date.now()-stableSince<150 && Date.now()<deadline){
+      const y=await page.evaluate(()=>window.scrollY);
+      if(y!==last){ last=y; stableSince=Date.now(); }
+      await new Promise(resolve=>setTimeout(resolve,50));
+    }
+  }
   const geom = await page.evaluate(()=>{
     const col=document.querySelector('#weekGrid .lp-cal-day[data-day="1"]').getBoundingClientRect();
     const block=[...document.querySelectorAll('#weekGrid .lp-cal-day[data-day="1"] .ev-block')]
@@ -354,8 +370,8 @@ try{
     const r=await fetch('app-version.json?t='+Date.now(),{cache:'no-store'});
     return (await r.json()).version;
   });
-  assert.equal(version,'24.22');
-  ok('the app reports version 24.22');
+  assert.equal(version,'24.23');
+  ok('the app reports version 24.23');
 
   const offlinePage = await browser.newPage();
   const offlineErrors=[];
