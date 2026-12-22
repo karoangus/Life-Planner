@@ -1808,6 +1808,28 @@
     [/^🔗 متصل به «([\s\S]*?)» — با هم جابه‌جا می‌شوند$/, '🔗 Linked to “$1” — they move together']
   );
 
+  /* v24.22: rest blocks in the calendar — a plain colored block whose only
+     editable parts are its time and its description. */
+  EXACT['بلوک استراحت'] = 'Break block';
+  EXACT['☕ بلوک استراحت'] = '☕ Break block';
+  EXACT['نوع بلوک'] = 'Block type';
+  EXACT['استراحت یعنی فقط یک بلوک رنگی بدون اسم؛ رنگش را با دکمهٔ ☕ بالای تقویم انتخاب می‌کنی.'] =
+    'A break block is just a plain colored block with no name; choose its color with the ☕ button above the calendar.';
+  EXACT['☕ بلوک استراحت جدید'] = '☕ New break block';
+  EXACT['✏️ ویرایش بلوک استراحت'] = '✏️ Edit break block';
+  EXACT['یک رنگ برای همهٔ بلوک‌های استراحت انتخاب کن. هر بلوک استراحتی که در تقویم بسازی با همین رنگ می‌آید و رنگ و اسم ندارد — فقط زمانش را عوض می‌کنی.'] =
+    'Pick one color for every break block. Each break block you add to the calendar arrives in that color, with no name and no color of its own — you only change its time.';
+  EXACT['رنگ بلوک استراحت'] = 'Break block color';
+  EXACT['مثلاً: توی این استراحت چیکار می‌خوای بکنی — پیاده‌روی، آب خوردن یا کشش'] =
+    'e.g. what you want to do on this break — a walk, some water or a stretch';
+  EXACT['بالا «☕» را بزن و رنگ بلوک استراحت را انتخاب کن؛ بعد در فرم افزودن، «استراحت» را بزن تا یک بلوک رنگی بدون اسم بیاید. مثل بلوک عادی درگ می‌شود و مدتش کم‌وزیاد می‌شود و توضیح دارد؛ اسم، دسته و رنگ ندارد.'] =
+    'Tap “☕” above to pick the break block’s color; then, in the add form, pick “Break” so a plain colored block with no name appears. It drags and resizes like any block and can hold a description; it has no name, category or color of its own.';
+  EXACT['☕ رنگ بلوک استراحت ذخیره شد'] = '☕ Break block color saved';
+  EXACT['☕ بلوک استراحت اضافه شد'] = '☕ Break block added';
+  EXACT['✏️ بلوک استراحت ویرایش شد'] = '✏️ Break block edited';
+  EXACT['🗑️ بلوک استراحت حذف شد'] = '🗑️ Break block deleted';
+  EXACT['🗑️ حذف بلوک'] = '🗑️ Delete block';
+
   function compose(s, depth){
     if(depth > 3) return null;
 

@@ -132,6 +132,9 @@ DB.events.forEach(e=>{ if(typeof e.reminder!=='boolean') e.reminder=false; /* v2
 // v12.1 — user-defined categories with a default color (used by events & tasks)
 if(!Array.isArray(DB.categories)) DB.categories=[];
 DB.categories.forEach(c=>{ if(!c.id) c.id=uid(); if(!c.color) c.color='#00e5ff'; if(typeof c.name!=='string') c.name=''; });
+/* v24.22 — rest blocks («بلوک استراحت»): one shared color for every plain
+   rest block in the week. Older stores simply have no such key. */
+if(typeof DB.restColor!=='string' || !/^#[0-9a-fA-F]{6}$/.test(DB.restColor)) DB.restColor='#8b6bff';
 // Defensive migration for data created by older/broken builds.
 if(!DB.motivation || typeof DB.motivation!=='object') DB.motivation = { mood:'energize', custom:'', decks:{} }; if(typeof DB.motivation.custom!=='string') DB.motivation.custom = ''; if(!DB.motivation.decks || typeof DB.motivation.decks!=='object' || Array.isArray(DB.motivation.decks)) DB.motivation.decks = {};
 if(!DB.stats || typeof DB.stats!=='object') DB.stats = { tasksCompleted:0, questsCompleted:0, bestStreak:0 };
@@ -4585,6 +4588,42 @@ if(lpDifficultyGroup){
     if(chip) lpSetEventDifficulty(chip.dataset.v);
   });
 }
+/* ============ v24.22 — BLOCK TYPE: EVENT OR REST («استراحت») ============
+   The same sheet serves both kinds of block. A rest block keeps only the
+   fields it can actually have — days, time and a description of what to do
+   in that break; the name, category, difficulty, color and reminder rows are
+   hidden, and so is the type row once an existing block is being edited
+   (a rest block never turns into an event, nor the other way round). */
+function lpApplyEventFormMode(opts){
+  const rest=!!opts.rest, editing=!!opts.editing, showType=!!opts.showType;
+  const typeField=document.getElementById('eTypeField');
+  if(typeField) typeField.style.display=showType?'':'none';
+  document.querySelectorAll('#eType .chip-opt').forEach(o=>o.classList.toggle('sel',(o.dataset.v==='rest')===rest));
+  /* Only the «new block» sheet renames itself with the type; the edit titles
+     are set by their own functions and must not be touched here. */
+  const head=document.getElementById('eventModalTitle');
+  if(head && showType) head.textContent = rest ? '☕ بلوک استراحت جدید' : '📅 رویداد جدید';
+  ['eTitleField','eCatsField','eDifficultyField','eColorField','eReminderRow'].forEach(id=>{
+    const el=document.getElementById(id); if(el) el.style.display=rest?'none':'';
+  });
+  const desc=document.getElementById('eDesc');
+  if(desc){
+    if(desc.dataset.origPlaceholder===undefined) desc.dataset.origPlaceholder=desc.placeholder;
+    desc.placeholder = rest
+      ? 'مثلاً: توی این استراحت چیکار می‌خوای بکنی — پیاده‌روی، آب خوردن یا کشش'
+      : desc.dataset.origPlaceholder;
+  }
+  const del=document.getElementById('eRestDeleteBtn');
+  if(del) del.style.display=(rest&&editing)?'flex':'none';
+}
+/* v24.22 — the type chips live only in the «new block» state. */
+const lpTypeGroup=document.getElementById('eType');
+if(lpTypeGroup){
+  lpTypeGroup.addEventListener('click',e=>{
+    const chip=e.target.closest('.chip-opt'); if(!chip) return;
+    lpApplyEventFormMode({rest:chip.dataset.v==='rest', showType:true, editing:false});
+  });
+}
 function openEventModal(){
   window.__editingEventId=null;
   window.__editingEventDay=null;
@@ -4602,6 +4641,7 @@ function openEventModal(){
   document.querySelectorAll('#eDays .chip-opt').forEach(o=>o.classList.remove('sel'));
   refreshEventCatChips();
   renderEventColorRow();
+  lpApplyEventFormMode({rest:false, showType:true, editing:false});
   openModal('eventModalBg');
 }
 function timeToMinutes(value){
@@ -4638,7 +4678,12 @@ async function requestEventReminderPermission(box){
   }catch(_){ box.checked=false; toast('⚠️ فعال‌سازی یادآوری ناموفق بود'); }
 }
 async function saveEvent(){
-  const title=document.getElementById('eTitle').value.trim();
+  /* v24.22 — a rest block stores no name, category, difficulty or color;
+     its title is only an internal label for menus that never show it. */
+  const editingEv=window.__editingEventId ? DB.events.find(x=>x&&x.id===window.__editingEventId) : null;
+  const isRest=editingEv ? lpEventIsRest(editingEv)
+    : (document.querySelector('#eType .chip-opt.sel')||{dataset:{}}).dataset.v==='rest';
+  const title=isRest ? 'استراحت' : document.getElementById('eTitle').value.trim();
   if(!title){toast('⚠️ عنوان رویداد رو بنویس');return;}
   const desc=lpReadEventDesc();
   const days=[...document.querySelectorAll('#eDays .chip-opt.sel')].map(o=>+o.dataset.v);
@@ -4652,7 +4697,7 @@ async function saveEvent(){
   if(crossesMidnight)endMin+=1440;
   if(endMin<=startMin||endMin>2880){toast('⚠️ بازه زمانی نامعتبره');return;}
 
-  let reminder=!!document.getElementById('eReminder').checked;
+  let reminder=isRest ? false : !!document.getElementById('eReminder').checked;
   if(reminder && Notification.permission!=='granted'){
     if(!notificationSupported()){ toast('⚠️ اعلان روی این محیط در دسترس نیست'); return; }
     const permission=await Notification.requestPermission();
@@ -4661,9 +4706,9 @@ async function saveEvent(){
     await ensureNotificationRegistration();
   }
 
-  const cat=window.__eventCategoryId||null;
-  const color=window.__eventColorPicked||null;
-  const difficulty=lpGetEventDifficulty();
+  const cat=isRest ? null : (window.__eventCategoryId||null);
+  const color=isRest ? null : (window.__eventColorPicked||null);
+  const difficulty=isRest ? null : lpGetEventDifficulty();
 
   // v12.1 — "edit only this day" mode: detach this occurrence from the series
   // and save it as its own standalone event. The rest of the series is untouched.
@@ -4685,6 +4730,7 @@ async function saveEvent(){
     else { DB.events=DB.events.filter(x=>x.id!==ev.id); }
     DB.events.push({
       id:splitId,title,desc,days,startMin,endMin,reminder,cat,color,difficulty,
+      ...(isRest?{rest:true}:{}), // v24.22 — a split-off rest day stays a rest block
       active:lpEventActive(ev), // v24.12 — a split-off day keeps the series' status
       startHour:Math.floor(startMin/60),endHour:Math.min(24,Math.floor(endMin/60))
     });
@@ -4728,16 +4774,18 @@ async function saveEvent(){
       const j=DB.events.findIndex(x=>x&&x.id===before.id);
       if(j>=0) DB.events[j]=before;
     }};
-    lpAnnounceEventChange('✏️ رویداد ویرایش شد');
+    lpAnnounceEventChange(isRest?'✏️ بلوک استراحت ویرایش شد':'✏️ رویداد ویرایش شد');
   }else{
     const newId=uid();
     DB.events.push({
       id:newId,title,desc,days,startMin,endMin,reminder,cat,color,difficulty,
+      ...(isRest?{rest:true}:{}), // v24.22 — a rest block carries only its flag
       active:true, // v24.12 — a brand-new event is always active
       startHour:Math.floor(startMin/60),endHour:Math.min(24,Math.floor(endMin/60))
     });
     lpEventUndoRecord={at:Date.now(), run:()=>{ DB.events=DB.events.filter(x=>x&&x.id!==newId); }};
-    lpAnnounceEventChange(reminder?'📅 رویداد اضافه شد؛ یادآورش فعاله':'📅 رویداد اضافه شد');
+    lpAnnounceEventChange(isRest?'☕ بلوک استراحت اضافه شد'
+      :(reminder?'📅 رویداد اضافه شد؛ یادآورش فعاله':'📅 رویداد اضافه شد'));
   }
   window.__editingEventId=null;
   window.__editingEventDay=null;
@@ -4828,6 +4876,12 @@ function eventDays(e){ return e.days || (e.day!==undefined ? [e.day] : []); }
    view («محو»). `active` defaults to true; only an explicit false deactivates,
    so every older event keeps working exactly as before. */
 function lpEventActive(ev){ return !(ev && ev.active === false); }
+/* v24.22 — a rest block («بلوک استراحت») is an ordinary event record with
+   `rest: true`: it keeps its day, time and description, but has no name,
+   category, difficulty or color of its own — the week paints it with the one
+   shared DB.restColor picked from the ☕ button above the calendar. */
+function lpEventIsRest(ev){ return !!(ev && ev.rest); }
+function lpRestColor(){ return /^#[0-9a-fA-F]{6}$/.test(DB.restColor||'') ? DB.restColor : '#8b6bff'; }
 /* v16.6 — optional free-text description for a calendar block. */
 const LP_EVENT_DESC_MAX=1000;
 function eventDesc(e){ return (e && typeof e.desc==='string') ? e.desc.trim() : ''; }
@@ -5002,6 +5056,10 @@ function unlinkBlockBelow(){
 }
 function onEventBlockClick(eventId, dayIdx){
   const ev = DB.events.find(x=>x.id===eventId); if(!ev) return;
+  /* v24.22 — a rest block has no action menu (no name, no color, no copy or
+     link actions): tapping it opens its own stripped-down edit sheet —
+     time and description — straight away. */
+  if(lpEventIsRest(ev)){ startEditRestBlock(ev); return; }
   window.__eventActionCtx = { eventId, dayIdx };
   document.getElementById('eventActionTitle').textContent = `📅 ${ev.title}`;
   const multiDay = eventDays(ev).length > 1;
@@ -5105,6 +5163,7 @@ function copyEventOccurrence(){
 function startEditEvent(){
   const ctx=window.__eventActionCtx;if(!ctx)return;
   const ev=DB.events.find(x=>x.id===ctx.eventId);if(!ev)return;
+  if(lpEventIsRest(ev)){ startEditRestBlock(ev); return; } // v24.22 — rest has its own sheet
   closeModal('eventActionModalBg');
   window.__editingEventId=ev.id;
   window.__editingEventDay=null; // whole-series edit
@@ -5123,12 +5182,14 @@ function startEditEvent(){
   window.__eventColorPicked=ev.color||null;
   refreshEventCatChips();
   renderEventColorRow();
+  lpApplyEventFormMode({rest:false, showType:false, editing:true});
   openModal('eventModalBg');
 }
 /* v12.1 — edit ONLY the tapped occurrence of a multi-day event. */
 function startEditEventThisDay(){
   const ctx=window.__eventActionCtx;if(!ctx)return;
   const ev=DB.events.find(x=>x.id===ctx.eventId);if(!ev)return;
+  if(lpEventIsRest(ev)){ startEditRestBlock(ev); return; } // v24.22 — rest has its own sheet
   closeModal('eventActionModalBg');
   window.__editingEventId=ev.id;
   window.__editingEventDay=ctx.dayIdx;
@@ -5149,7 +5210,53 @@ function startEditEventThisDay(){
   window.__eventColorPicked=ev.color||null;
   refreshEventCatChips();
   renderEventColorRow();
+  lpApplyEventFormMode({rest:false, showType:false, editing:true});
   openModal('eventModalBg');
+}
+/* ============ v24.22 — EDITING A REST BLOCK ============
+   The whole point of a rest block: there is nothing here to configure but
+   WHEN it happens and WHAT to do in it. No title, no category, no difficulty,
+   no color (the color lives behind the ☕ button above the calendar) and no
+   reminder — plus the one button that can remove it. */
+function startEditRestBlock(ev){
+  if(!lpEventIsRest(ev)) return;
+  closeModal('eventActionModalBg');
+  window.__editingEventId=ev.id;
+  window.__editingEventDay=null;
+  window.__eventCategoryId=null;
+  window.__eventColorPicked=null;
+  document.getElementById('eventModalTitle').textContent='✏️ ویرایش بلوک استراحت';
+  const scopeHint=document.getElementById('eEditScopeHint');
+  if(scopeHint){ scopeHint.style.display='none'; scopeHint.innerHTML=''; }
+  document.getElementById('eTitle').value='';
+  lpFillEventDesc(ev);
+  document.getElementById('eHourStart').value=formatTimeMinutes(eventStartMinutes(ev)%1440);
+  document.getElementById('eHourEnd').value=formatTimeMinutes(eventEndMinutes(ev)%1440);
+  document.getElementById('eReminder').checked=false;
+  lpFillEventDifficulty({}); // reset the chips; a rest block never has one
+  const days=eventDays(ev);
+  document.querySelectorAll('#eDays .chip-opt').forEach(o=>o.classList.toggle('sel',days.includes(+o.dataset.v)));
+  refreshEventCatChips();
+  renderEventColorRow();
+  lpApplyEventFormMode({rest:true, showType:false, editing:true});
+  openModal('eventModalBg');
+}
+function deleteRestBlockFromModal(){
+  const id=window.__editingEventId; if(!id) return;
+  const ev=DB.events.find(x=>x&&x.id===id);
+  const before=ev?JSON.parse(JSON.stringify(ev)):null;
+  const idx=ev?DB.events.indexOf(ev):-1;
+  window.__editingEventId=null;
+  window.__editingEventDay=null;
+  closeModal('eventModalBg');
+  DB.events=DB.events.filter(x=>x&&x.id!==id);
+  if(before) lpEventUndoRecord={at:Date.now(), run:()=>{
+    if(DB.events.some(x=>x&&x.id===before.id)) return;
+    DB.events.splice(Math.max(0,Math.min(idx,DB.events.length)),0,before);
+  }};
+  save();
+  rescheduleAllEventReminders();
+  lpAnnounceEventChange('🗑️ بلوک استراحت حذف شد');
 }
 function deleteEventDay(){
   const ctx = window.__eventActionCtx; if(!ctx) return;
@@ -5382,6 +5489,27 @@ function saveCategoryFromManager(){
   renderCatManagerList();
   refreshEventCatChips();
   updateCatFormLabels();
+}
+
+/* --- v24.22 — the rest block's one shared color (☕ above the calendar) --- */
+window.__restColorPick=null;
+function renderRestColorRow(){
+  const box=document.getElementById('restColorRow'); if(!box) return;
+  box.innerHTML=lpColorRowHtml(window.__restColorPick,null);
+  wireColorRow('restColorRow', hex=>{ window.__restColorPick=hex||lpRestColor(); renderRestColorRow(); });
+}
+function openRestBlockSettings(){
+  window.__restColorPick=lpRestColor();
+  renderRestColorRow();
+  openModal('restBlockModalBg');
+}
+function saveRestBlockColor(){
+  const color=/^#[0-9a-fA-F]{6}$/.test(window.__restColorPick||'')?window.__restColorPick:lpRestColor();
+  DB.restColor=color;
+  closeModal('restBlockModalBg');
+  save();       // persists …
+  renderCalendar(); // … and repaints every rest block in the week at once
+  toast('☕ رنگ بلوک استراحت ذخیره شد');
 }
 
 /* --- drag & drop: move an event to another day / time (touch + mouse) --- */
@@ -6229,6 +6357,7 @@ function lpApplyEventDrag(evRef, fromDay, toCol, newStart, stackOnId, stackMsg){
     DB.events.push({
       id:newId, title:ev.title, desc:eventDesc(ev), days:[toDay], startMin:ns, endMin:ne,
       reminder:ev.reminder, cat:ev.cat||null, color:ev.color||null, difficulty:ev.difficulty||null,
+      ...(lpEventIsRest(ev)?{rest:true}:{}), // v24.22 — a split-off rest day stays a rest block
       active:lpEventActive(ev), // v24.12 — the split day keeps the series' status
       startHour:Math.floor(ns/60), endHour:Math.min(24,Math.floor(ne/60))
     });
@@ -6605,6 +6734,7 @@ function lpApplyEventResize(evRef, dayIdx, shift, gridFrom, gridTo, edge){
     DB.events.push({
       id:newId, title:ev.title, desc:eventDesc(ev), days:[dayIdx], startMin:ns, endMin:ne,
       reminder:ev.reminder, cat:ev.cat||null, color:ev.color||null, difficulty:ev.difficulty||null,
+      ...(lpEventIsRest(ev)?{rest:true}:{}), // v24.22 — a split-off rest day stays a rest block
       active:lpEventActive(ev), // v24.12 — the split day keeps the series' status
       startHour:Math.floor(ns/60), endHour:Math.min(24,Math.floor(ne/60))
     });
@@ -6713,7 +6843,9 @@ function lpCalendarSig(){
   try{
     return (DB.events||[]).map(e=>[e.id,e.title,eventStartMinutes(e),eventEndMinutes(e),
       eventDays(e).join(','),e.cat||'',e.color||'',e.difficulty||'',
-      lpEventActive(e)?'1':'0',e.reminder?'1':'0',e.chainId||''].join(':')).join('|')
+      lpEventActive(e)?'1':'0',e.reminder?'1':'0',e.chainId||'',
+      lpEventIsRest(e)?'1':'0'].join(':')).join('|')
+      + '#' + (DB.restColor||'') /* v24.22 — rest blocks repaint on a color change */
       + '#' + (document.documentElement.getAttribute('data-theme')||'')
       + '#' + window.innerWidth + '#' + document.documentElement.classList.contains('lp-phone')
       + '#' + document.documentElement.style.getPropertyValue('--lp-ui-scale')
@@ -6799,7 +6931,10 @@ function renderCalendar(){
       /* v24.12 — a deactivated block is faded («محو») and sits behind every
          active block; its own name stays readable where nothing covers it. */
       const inactive=!lpEventActive(e);
-      el.className='ev-block'+(inactive?' ev-inactive':'')+sizeClass+(from>=CAL_DAY_MIN?' ev-night':'');
+      /* v24.22 — a rest block is a plain patch of the shared rest color:
+         no name inside, no difficulty frame, nothing to read. */
+      const isRest=lpEventIsRest(e);
+      el.className='ev-block'+(isRest?' ev-rest':'')+(inactive?' ev-inactive':'')+sizeClass+(from>=CAL_DAY_MIN?' ev-night':'');
       el.style.top=((from-START*60)/60*PX_HOUR)+'px';
       el.style.height=blockH+'px';
       /* v24.5 — the box is only the box: the bite emoji, the reminder dot and
@@ -6818,14 +6953,22 @@ function renderCalendar(){
       if(inactive) hint.push('💤 غیر فعال');
       else if(e.reminder) hint.push('یادآور فعال');
       if(eventDesc(e)) hint.push('توضیح دارد');
-      el.title=`${e.title} — ${dayNames[d]} ${calClockLabel(s)} تا ${calClockLabel(en)}${hint.length?` · ${hint.join(' · ')}`:''} · لبه را نگه دار و بکش تا زمانش عوض شود؛ وسط را بکش تا جابه‌جا شود`;
+      /* The hover text still names the block «استراحت» — the stored title is
+         only an internal label; the block itself shows nothing (v24.22). */
+      el.title=`${isRest?'☕ استراحت':e.title} — ${dayNames[d]} ${calClockLabel(s)} تا ${calClockLabel(en)}${hint.length?` · ${hint.join(' · ')}`:''} · لبه را نگه دار و بکش تا زمانش عوض شود؛ وسط را بکش تا جابه‌جا شود`;
       const difficulty=lpEventDifficulty(e);
-      el.innerHTML=`<span class="ev-title">${esc(e.title)}</span>`;
-      if(difficulty){
-        el.classList.add(`ev-difficulty-${e.difficulty}`);
-        el.setAttribute('aria-label',`${e.title} — سختی: ${difficulty.label}`);
+      if(isRest){
+        el.innerHTML='';
+        el.setAttribute('aria-label',`بلوک استراحت — ${dayNames[d]} ${calClockLabel(s)} تا ${calClockLabel(en)}`);
+      }else{
+        el.innerHTML=`<span class="ev-title">${esc(e.title)}</span>`;
+        if(difficulty){
+          el.classList.add(`ev-difficulty-${e.difficulty}`);
+          el.setAttribute('aria-label',`${e.title} — سختی: ${difficulty.label}`);
+        }
       }
-      const ecol=eventColor(e);
+      /* A rest block wears the ONE shared color; it never has its own. */
+      const ecol=isRest?lpRestColor():eventColor(e);
       if(ecol){
         el.style.background=`linear-gradient(160deg,${lpHexToRgba(ecol,.5)},${lpHexToRgba(ecol,.26)})`;
         el.style.borderColor=lpHexToRgba(ecol,.7);
@@ -7406,7 +7549,7 @@ applyCrisisTheme(DB.crisis.active);
 checkCriticalCrisis();
 
 /* ============ APP UPDATE CHECK ============ */
-const LP_APP_VERSION='24.21';
+const LP_APP_VERSION='24.22';
 let lpUpdateShown=false;
 function showLifePlannerUpdate(v){
   if(lpUpdateShown)return;

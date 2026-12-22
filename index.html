@@ -9,15 +9,15 @@
 <link rel="icon" href="icon-192.png">
 <link rel="apple-touch-icon" href="icon-192.png">
 <link rel="preload" href="fonts/Vazirmatn-Variable.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="css/app.css?v=24.21">
-<link rel="stylesheet" href="css/design-system.css?v=24.21">
-<link rel="stylesheet" href="css/v20.css?v=24.21">
-<link rel="stylesheet" href="css/v213.css?v=24.21">
-<link rel="stylesheet" href="css/v22.css?v=24.21">
-<link rel="stylesheet" href="css/ui-refresh.css?v=24.21">
-<link rel="stylesheet" href="css/offline.css?v=24.21">
-<link rel="stylesheet" href="css/rewards.css?v=24.21">
-<link rel="stylesheet" href="css/workspace.css?v=24.21">
+<link rel="stylesheet" href="css/app.css?v=24.22">
+<link rel="stylesheet" href="css/design-system.css?v=24.22">
+<link rel="stylesheet" href="css/v20.css?v=24.22">
+<link rel="stylesheet" href="css/v213.css?v=24.22">
+<link rel="stylesheet" href="css/v22.css?v=24.22">
+<link rel="stylesheet" href="css/ui-refresh.css?v=24.22">
+<link rel="stylesheet" href="css/offline.css?v=24.22">
+<link rel="stylesheet" href="css/rewards.css?v=24.22">
+<link rel="stylesheet" href="css/workspace.css?v=24.22">
 
 <script>
 /* v16.2 — apply the saved Performance Mode before the first paint, so a phone
@@ -230,7 +230,7 @@ try{
     <div class="view" id="view-calendar">
       <div class="topbar calendar-topbar">
         <div><h1>تقویم هفتگی</h1><div class="sub">بلوک‌بندی ساعتی از ۶ صبح تا ۳ بامداد</div></div>
-        <div class="top-actions"><button class="btn ghost calendar-now-btn" type="button" onclick="scrollCalendarToNow()">🕒 الان</button><button class="icon-btn" type="button" onclick="openCatManager()" title="دسته‌ها و رنگ‌ها" aria-label="دسته‌ها و رنگ‌ها">🏷️</button><button class="btn" onclick="openEventModal()">➕ رویداد جدید</button></div>
+        <div class="top-actions"><button class="btn ghost calendar-now-btn" type="button" onclick="scrollCalendarToNow()">🕒 الان</button><button class="icon-btn" type="button" onclick="openCatManager()" title="دسته‌ها و رنگ‌ها" aria-label="دسته‌ها و رنگ‌ها">🏷️</button><button class="icon-btn" type="button" onclick="openRestBlockSettings()" title="بلوک استراحت" aria-label="بلوک استراحت">☕</button><button class="btn" onclick="openEventModal()">➕ رویداد جدید</button></div>
       </div>
       <!-- v21.3: one quiet line instead of three; the full gesture text moved
            into the guide, where a new user actually looks for it. -->
@@ -1094,7 +1094,7 @@ try{
       </div>
 
       <div class="card settings-card settings-version-card">
-        <div><div class="muted">🏷️ نسخه برنامه</div><strong id="settingsVersion">24.21</strong></div>
+        <div><div class="muted">🏷️ نسخه برنامه</div><strong id="settingsVersion">24.22</strong></div>
         <div class="muted">همه‌جا هماهنگ با نسخه فعلی</div>
       </div>
     </div>
@@ -1256,12 +1256,21 @@ try{
 <div class="modal-bg" id="eventModalBg"><div class="modal">
   <h2 id="eventModalTitle">📅 رویداد جدید</h2>
   <div class="lp-scope-hint" id="eEditScopeHint" style="display:none;"></div>
-  <div class="field"><label>عنوان</label><input type="text" autocomplete="off" autocorrect="off" autocapitalize="sentences" spellcheck="false" id="eTitle" placeholder="مثلاً: کلاس زبان"></div>
+  <!-- v24.22: block type — a normal event, or a plain rest block that carries
+       only the shared color picked with ☕ above the calendar. -->
+  <div class="field" id="eTypeField"><label>نوع بلوک</label>
+    <div class="chip-group" id="eType">
+      <div class="chip-opt sel" data-v="event">📅 رویداد</div>
+      <div class="chip-opt" data-v="rest">☕ استراحت</div>
+    </div>
+    <div class="lp-trait-hint">استراحت یعنی فقط یک بلوک رنگی بدون اسم؛ رنگش را با دکمهٔ ☕ بالای تقویم انتخاب می‌کنی.</div>
+  </div>
+  <div class="field" id="eTitleField"><label>عنوان</label><input type="text" autocomplete="off" autocorrect="off" autocapitalize="sentences" spellcheck="false" id="eTitle" placeholder="مثلاً: کلاس زبان"></div>
   <div class="field"><label>توضیحات (اختیاری) — با زدن روی بلوک در تقویم نمایش داده می‌شود</label><textarea autocomplete="off" autocorrect="off" autocapitalize="sentences" spellcheck="false" id="eDesc" dir="auto" maxlength="1000" placeholder="مثلاً: فصل ۳ کتاب، مرور لغت‌ها و ۲۰ دقیقه لیسنینگ"></textarea></div>
-  <div class="field"><label>دسته‌بندی (اختیاری) — با انتخاب دسته، رنگ پیش‌فرض همان دسته می‌شود</label>
+  <div class="field" id="eCatsField"><label>دسته‌بندی (اختیاری) — با انتخاب دسته، رنگ پیش‌فرض همان دسته می‌شود</label>
     <div class="chip-group" id="eCats"></div>
   </div>
-  <div class="field lp-event-traits">
+  <div class="field lp-event-traits" id="eDifficultyField">
     <label>سختی (اختیاری)</label>
     <div class="chip-group lp-trait-group lp-difficulty-group" id="eDifficulty" role="group" aria-label="سختی" aria-describedby="eDifficultyHint">
       <button type="button" class="chip-opt sel" data-v="" aria-pressed="true">بدون انتخاب</button>
@@ -1290,8 +1299,13 @@ try{
     <div class="field"><label>ساعت پایان</label><input type="time" autocomplete="off" autocorrect="off" autocapitalize="sentences" spellcheck="false" id="eHourEnd" value="12:00"></div>
   </div>
   <div class="lp-night-hint">🌙 هر روزِ تقویم از ۶ صبح تا ۳ بامداد بلوک‌بندی شده؛ ساعت‌های بعد از نیمه‌شب در انتهای ستونِ شبِ قبلش می‌نشینند.</div>
-  <label class="check-row" style="margin-top:4px;"><input type="checkbox" id="eReminder" onchange="requestEventReminderPermission(this)"><span>🔔 یادآوری این رویداد</span></label>
-  <div class="modal-actions"><button class="btn ghost" onclick="closeModal('eventModalBg')">انصراف</button><button class="btn" onclick="saveEvent()">ذخیره</button></div>
+  <label class="check-row" id="eReminderRow" style="margin-top:4px;"><input type="checkbox" id="eReminder" onchange="requestEventReminderPermission(this)"><span>🔔 یادآوری این رویداد</span></label>
+  <div class="modal-actions">
+    <!-- v24.22: a rest block can only be deleted from its own edit sheet —
+         it has no action menu of its own. -->
+    <button class="btn ghost" id="eRestDeleteBtn" type="button" style="display:none;" onclick="deleteRestBlockFromModal()">🗑️ حذف بلوک</button>
+    <button class="btn ghost" onclick="closeModal('eventModalBg')">انصراف</button><button class="btn" onclick="saveEvent()">ذخیره</button>
+  </div>
 </div></div>
 
 <div class="modal-bg" id="eventActionModalBg"><div class="modal">
@@ -1329,6 +1343,17 @@ try{
     <div class="chip-group lp-color-row" id="catColorRow"></div>
   </div>
   <div class="modal-actions"><button class="btn ghost" onclick="closeCatManager()">بستن</button><button class="btn" id="catSaveBtn" onclick="saveCategoryFromManager()">➕ افزودن دسته</button></div>
+</div></div>
+
+<!-- v24.22: the rest block's one shared color. Every rest block in the week
+     is painted with it; the blocks themselves carry no name and no color. -->
+<div class="modal-bg" id="restBlockModalBg"><div class="modal">
+  <h2>☕ بلوک استراحت</h2>
+  <p class="muted" style="font-size:12.5px; line-height:1.9; margin:6px 0 14px;">یک رنگ برای همهٔ بلوک‌های استراحت انتخاب کن. هر بلوک استراحتی که در تقویم بسازی با همین رنگ می‌آید و رنگ و اسم ندارد — فقط زمانش را عوض می‌کنی.</p>
+  <div class="field"><label>رنگ بلوک استراحت</label>
+    <div class="chip-group lp-color-row" id="restColorRow"></div>
+  </div>
+  <div class="modal-actions"><button class="btn ghost" onclick="closeModal('restBlockModalBg')">بستن</button><button class="btn" onclick="saveRestBlockColor()">ذخیره</button></div>
 </div></div>
 
 <div class="modal-bg" id="taskActionModalBg"><div class="modal">
@@ -1520,6 +1545,7 @@ try{
       <div class="guide-row"><span class="guide-ic">🕒</span><div class="guide-row-txt"><b>🕒 الان</b><span>«🕒 الان» شبکه را به ساعت فعلی می‌برد؛ تقویم همیشه همان هفته‌ی جاری را نشان می‌دهد و دیگر دکمه‌ای برای رفتن به هفته‌ی قبل یا بعد ندارد.</span></div></div>
       <div class="guide-row"><span class="guide-ic">🎚️</span><div class="guide-row-txt"><b>سختی بلوک</b><span>در فرم رویداد، سختی را انتخاب کن: آسون (کادر سبز)، متوسط (زرد)، سخت (قرمز)؛ بدون انتخاب بلوک عادی می‌ماند. رنگ بدنهٔ بلوک همان رنگ دسته یا انتخابی‌ات است.</span></div></div>
       <div class="guide-row"><span class="guide-ic">🏷️</span><div class="guide-row-txt"><b>دسته‌ها و رنگ‌ها</b><span>با 🏷️ برای رویدادها دسته و رنگ بساز تا یک هفته‌ی شلوغ خوانا بماند.</span></div></div>
+      <div class="guide-row"><span class="guide-ic">☕</span><div class="guide-row-txt"><b>بلوک استراحت</b><span>بالا «☕» را بزن و رنگ بلوک استراحت را انتخاب کن؛ بعد در فرم افزودن، «استراحت» را بزن تا یک بلوک رنگی بدون اسم بیاید. مثل بلوک عادی درگ می‌شود و مدتش کم‌وزیاد می‌شود و توضیح دارد؛ اسم، دسته و رنگ ندارد.</span></div></div>
     </div>
     <p class="muted guide-note">🌙 ساعت‌های بعد از نیمه‌شب، پایینِ ستونِ همان شب می‌نشینند.</p>
   </section>
@@ -1688,25 +1714,25 @@ try{
 <div class="toast" id="toast"></div>
 
 <!-- Motivational quotes and independent no-repeat decks -->
-<script src="js/motivation.js?v=24.21"></script>
-<script src="js/core.js?v=24.21"></script>
-<script src="js/enhancements.js?v=24.21"></script>
-<script src="js/sw-register.js?v=24.21"></script>
+<script src="js/motivation.js?v=24.22"></script>
+<script src="js/core.js?v=24.22"></script>
+<script src="js/enhancements.js?v=24.22"></script>
+<script src="js/sw-register.js?v=24.22"></script>
 
-<script src="js/pomodoro.js?v=24.21"></script>
+<script src="js/pomodoro.js?v=24.22"></script>
 <!-- v20: v19 script removed -->
-<script src="js/lang.js?v=24.21"></script>
-<script src="js/v16.js?v=24.21"></script>
-<script src="js/v162.js?v=24.21"></script>
-<script src="js/v21.js?v=24.21"></script>
+<script src="js/lang.js?v=24.22"></script>
+<script src="js/v16.js?v=24.22"></script>
+<script src="js/v162.js?v=24.22"></script>
+<script src="js/v21.js?v=24.22"></script>
 <!-- v21.3: section guides + «سه قدم اول» for a brand-new user -->
-<script src="js/v213.js?v=24.21"></script>
+<script src="js/v213.js?v=24.22"></script>
 <!-- v22: Liquid Glass switch + Aurora Prism celebration -->
-<script src="js/v22.js?v=24.21"></script>
+<script src="js/v22.js?v=24.22"></script>
 <!-- v24.8: recurring personal rewards + dashboard countdown -->
-<script src="js/rewards.js?v=24.21"></script>
+<script src="js/rewards.js?v=24.22"></script>
 <!-- v24.7: offline / national-internet persistence + PWA install -->
-<script src="js/offline.js?v=24.21"></script>
+<script src="js/offline.js?v=24.22"></script>
 
 </body>
 </html>
