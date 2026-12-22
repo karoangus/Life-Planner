@@ -12,7 +12,7 @@
 </p>
 
 <p align="center">
-  <img src="https://img.shields.io/badge/نسخه-24.22-00e5ff?style=for-the-badge&logoColor=white" alt="Version 24.22" />
+  <img src="https://img.shields.io/badge/نسخه-24.23-00e5ff?style=for-the-badge&logoColor=white" alt="Version 24.23" />
   <img src="https://img.shields.io/badge/نوع_برنامه-PWA_آفلاین-2ee6a6?style=for-the-badge" alt="PWA Offline" />
   <img src="https://img.shields.io/badge/وابستگی-صفر_(Pure_JS)-8b6bff?style=for-the-badge" alt="Zero Dependencies" />
   <img src="https://img.shields.io/badge/حریم_خصوصی-LocalFirst_(100%25)-ff5470?style=for-the-badge" alt="Privacy First" />
@@ -333,6 +333,12 @@ npm test
 ---
 
 ## 🆕 تاریخچه تغییرات نسخه‌های اخیر
+
+### ✨ نسخه 24.23 — عنوان ثابت «استراحت» روی بلوک
+
+- بلوک استراحت دیگر خالی نیست: همیشه «استراحت» روی آن نوشته شده، ولی عنوان قابل ویرایش نیست — در برگهٔ ویرایش فقط زمان و توضیحات عوض می‌شود.
+- رنگ مشترک ☕، درگ‌اند‌دراپ، تغییر مدت و بقیهٔ رفتارهای نسخه 24.22 سر جایشان است.
+- نسخه به `24.23` و کش به `const CACHE_NAME = 'life-planner-cache-v122';` تغییر کرد.
 
 ### ✨ نسخه 24.22 — بلوک استراحت در تقویم
 

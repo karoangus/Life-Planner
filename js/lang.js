@@ -1813,17 +1813,17 @@
   EXACT['بلوک استراحت'] = 'Break block';
   EXACT['☕ بلوک استراحت'] = '☕ Break block';
   EXACT['نوع بلوک'] = 'Block type';
-  EXACT['استراحت یعنی فقط یک بلوک رنگی بدون اسم؛ رنگش را با دکمهٔ ☕ بالای تقویم انتخاب می‌کنی.'] =
-    'A break block is just a plain colored block with no name; choose its color with the ☕ button above the calendar.';
+  EXACT['استراحت یعنی یک بلوک با رنگ مشترک و عنوان ثابت «استراحت»؛ رنگش را با دکمهٔ ☕ بالای تقویم انتخاب می‌کنی و اسمش را نمی‌توانی عوض کنی.'] =
+    'A break block is one block with the shared color and the fixed label “Break”; choose its color with the ☕ button above the calendar — the label can never be changed.';
   EXACT['☕ بلوک استراحت جدید'] = '☕ New break block';
   EXACT['✏️ ویرایش بلوک استراحت'] = '✏️ Edit break block';
-  EXACT['یک رنگ برای همهٔ بلوک‌های استراحت انتخاب کن. هر بلوک استراحتی که در تقویم بسازی با همین رنگ می‌آید و رنگ و اسم ندارد — فقط زمانش را عوض می‌کنی.'] =
-    'Pick one color for every break block. Each break block you add to the calendar arrives in that color, with no name and no color of its own — you only change its time.';
+  EXACT['یک رنگ برای همهٔ بلوک‌های استراحت انتخاب کن. هر بلوک استراحتی که در تقویم بسازی با همین رنگ می‌آید و همیشه رویش «استراحت» نوشته است — فقط زمان و توضیحاتش را عوض می‌کنی.'] =
+    'Pick one color for every break block. Each break block you add to the calendar arrives in that color with “Break” written on it for good — you only change its time and description.';
   EXACT['رنگ بلوک استراحت'] = 'Break block color';
   EXACT['مثلاً: توی این استراحت چیکار می‌خوای بکنی — پیاده‌روی، آب خوردن یا کشش'] =
     'e.g. what you want to do on this break — a walk, some water or a stretch';
-  EXACT['بالا «☕» را بزن و رنگ بلوک استراحت را انتخاب کن؛ بعد در فرم افزودن، «استراحت» را بزن تا یک بلوک رنگی بدون اسم بیاید. مثل بلوک عادی درگ می‌شود و مدتش کم‌وزیاد می‌شود و توضیح دارد؛ اسم، دسته و رنگ ندارد.'] =
-    'Tap “☕” above to pick the break block’s color; then, in the add form, pick “Break” so a plain colored block with no name appears. It drags and resizes like any block and can hold a description; it has no name, category or color of its own.';
+  EXACT['بالا «☕» را بزن و رنگ بلوک استراحت را انتخاب کن؛ بعد در فرم افزودن، «استراحت» را بزن تا یک بلوک با همان رنگ بیاید که همیشه رویش «استراحت» نوشته است. مثل بلوک عادی درگ می‌شود و مدتش کم‌وزیاد می‌شود و توضیح دارد؛ عنوانش ویرایش نمی‌شود و دسته و رنگ جدا ندارد.'] =
+    'Tap “☕” above to pick the break block’s color; then, in the add form, pick “Break” so a block appears in that color with “Break” written on it for good. It drags and resizes like any block and can hold a description; its label is not editable and it has no category or color of its own.';
   EXACT['☕ رنگ بلوک استراحت ذخیره شد'] = '☕ Break block color saved';
   EXACT['☕ بلوک استراحت اضافه شد'] = '☕ Break block added';
   EXACT['✏️ بلوک استراحت ویرایش شد'] = '✏️ Break block edited';

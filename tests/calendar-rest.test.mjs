@@ -4,8 +4,9 @@
  *   • the ☕ button above the calendar stores the ONE shared rest color,
  *   • the add sheet switches between «رویداد» and «استراحت»; a rest block
  *     has no title, category, difficulty, color or reminder rows,
- *   • a saved rest block renders as a plain patch of that color — no name
- *     inside, no difficulty frame — with the shared color on its body,
+ *   • a saved rest block renders with the shared color on its body and the
+ *     fixed label «استراحت» written on it — never editable, no difficulty
+ *     frame,
  *   • tapping it skips the action menu and opens its own stripped-down edit
  *     sheet (time + description + delete only),
  *   • it moves and resizes exactly like a normal block and keeps its `rest`
@@ -151,17 +152,19 @@ try{
   assert.equal(created.startMin,780);
   assert.equal(created.endMin,825);
   assert.deepEqual(created.days,[2]);
-  ok('a rest block stores time + description only — no name, cat, color or difficulty');
+  ok('a rest block stores time + description only — nothing editable but those');
 
-  /* ---------- 4. it renders as a plain patch of the shared color ---------- */
+  /* ---------- 4. shared color + the fixed «استراحت» label ---------- */
   const painted = await page.evaluate(()=>{
     const ev=DB.events.find(e=>e.rest);
     const block=[...document.querySelectorAll('#weekGrid .ev-block')].find(b=>b.dataset.eventId===ev.id);
     if(!block) return null;
     const col=block.parentElement;
+    const title=block.querySelector('.ev-title');
     return {
       restClass:block.classList.contains('ev-rest'),
       titles:block.querySelectorAll('.ev-title').length,
+      label:title?title.textContent:'',
       difficultyClass:[...block.classList].some(c=>c.startsWith('ev-difficulty-')),
       hover:(block.title||'').startsWith('☕ استراحت — '),
       aria:(block.getAttribute('aria-label')||'').startsWith('بلوک استراحت — '),
@@ -171,13 +174,14 @@ try{
   });
   assert.ok(painted,'the rest block is on the grid');
   assert.equal(painted.restClass,true);
-  assert.equal(painted.titles,0,'no name inside the block');
+  assert.equal(painted.titles,1,'exactly one label sits on the block');
+  assert.equal(painted.label,'استراحت','the fixed label is written on every rest block');
   assert.equal(painted.difficultyClass,false,'no difficulty frame');
   assert.equal(painted.hover,true,'the hover text names it استراحت');
   assert.equal(painted.aria,true,'the aria label names it بلوک استراحت');
   assert.equal(painted.colorPainted,true,'the body wears the shared rest color');
   assert.equal(painted.inDay,'2');
-  ok('the rest block renders as a plain colored patch with no name or frame');
+  ok('the rest block wears the shared color and the fixed «استراحت» label');
 
   /* ---------- 5. tapping it opens its own edit sheet, not the action menu ---------- */
   const editSheet = await page.evaluate(()=>{
