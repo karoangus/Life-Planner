@@ -64,38 +64,70 @@ function normVersion(v) { return String(v || '').trim().replace(/\.0$/, ''); }
 function installedVersion() { return normVersion(app.getVersion()); }
 
 /* ---------------- static server (127.0.0.1 only) ---------------- */
+
+/* IMPORTANT — the port must be FIXED, never random.
+   Chromium keeps localStorage / IndexedDB / service workers per ORIGIN,
+   and the PORT is part of the origin
+   (http://127.0.0.1:41731 is a different storage realm than :52314).
+   The old code used listen(0) → the OS picked a random free port on
+   EVERY launch → every start was a brand-new, EMPTY origin → the whole
+   app looked "reset" (all saved data gone). A fixed port makes the
+   origin stable, so everything the user saved survives between
+   launches.
+   The fallback list (then, as a last resort, a random port) only covers
+   the virtually impossible case where a foreign program is holding all
+   preferred ports. */
+const PREFERRED_PORTS = [41731, 41732, 41733];
+
+function handleRequest(req, res) {
+  try {
+    let p = decodeURIComponent((req.url || '/').split('?')[0].split('#')[0]);
+    if (p === '/' || p === '') p = '/index.html';
+    const filePath = path.normalize(path.join(APP_ROOT, p));
+    if (filePath !== APP_ROOT && !filePath.startsWith(APP_ROOT + path.sep)) {
+      res.writeHead(403, { 'Content-Type': 'text/plain' });
+      res.end('forbidden');
+      return;
+    }
+    fs.stat(filePath, (err, st) => {
+      if (err || !st.isFile()) {
+        res.writeHead(404, { 'Content-Type': 'text/plain' });
+        res.end('not found');
+        return;
+      }
+      res.writeHead(200, {
+        'Content-Type': MIME[path.extname(filePath).toLowerCase()] || 'application/octet-stream',
+        'Cache-Control': 'no-cache'
+      });
+      fs.createReadStream(filePath)
+        .on('error', () => { try { res.destroy(); } catch (_) { /* noop */ } })
+        .pipe(res);
+    });
+  } catch (_) {
+    try { res.writeHead(500, { 'Content-Type': 'text/plain' }); res.end('error'); } catch (_) { /* noop */ }
+  }
+}
+
 function startServer() {
   return new Promise((resolve, reject) => {
-    server = http.createServer((req, res) => {
-      try {
-        let p = decodeURIComponent((req.url || '/').split('?')[0].split('#')[0]);
-        if (p === '/' || p === '') p = '/index.html';
-        const filePath = path.normalize(path.join(APP_ROOT, p));
-        if (filePath !== APP_ROOT && !filePath.startsWith(APP_ROOT + path.sep)) {
-          res.writeHead(403, { 'Content-Type': 'text/plain' });
-          res.end('forbidden');
+    const attempt = (i) => {
+      const s = http.createServer(handleRequest);
+      const port = i < PREFERRED_PORTS.length ? PREFERRED_PORTS[i] : 0;
+      s.on('error', (err) => {
+        if (err && (err.code === 'EADDRINUSE' || err.code === 'EACCES')) {
+          if (port === 0) { reject(err); return; }
+          console.warn('[life-planner] local port ' + PREFERRED_PORTS[i] + ' is busy — trying the next one');
+          attempt(i + 1);
           return;
         }
-        fs.stat(filePath, (err, st) => {
-          if (err || !st.isFile()) {
-            res.writeHead(404, { 'Content-Type': 'text/plain' });
-            res.end('not found');
-            return;
-          }
-          res.writeHead(200, {
-            'Content-Type': MIME[path.extname(filePath).toLowerCase()] || 'application/octet-stream',
-            'Cache-Control': 'no-cache'
-          });
-          fs.createReadStream(filePath)
-            .on('error', () => { try { res.destroy(); } catch (_) { /* noop */ } })
-            .pipe(res);
-        });
-      } catch (_) {
-        try { res.writeHead(500, { 'Content-Type': 'text/plain' }); res.end('error'); } catch (_) { /* noop */ }
+        reject(err);
+      });
+      if (port === 0) {
+        console.warn('[life-planner] all preferred local ports are busy — using a random port; saved data will NOT persist on this launch');
       }
-    });
-    server.on('error', reject);
-    server.listen(0, '127.0.0.1', () => resolve(server.address().port));
+      s.listen(port, '127.0.0.1', () => { server = s; resolve(s.address().port); });
+    };
+    attempt(0);
   });
 }
 

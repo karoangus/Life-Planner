@@ -2718,9 +2718,13 @@ if (!useFallback) {
     indexHtml.includes('id="eDesc"') && indexHtml.includes('id="eventActionDesc"') &&
     coreJs.includes('function eventDesc') && coreJs.includes('function lpReadEventDesc') &&
     appCss.includes('.lp-ev-desc') && !coreJs.includes("classList.add('has-desc')"));
+  // Fallback (no browser) variant of the v16.6 functional test. Kept in
+  // sync with js/core.js: the event object is built with named keys and the
+  // description is re-applied on edit (3 call sites) and on both drag-splits.
   check('v16.6 description kept on save, edit and drag-split',
-    (coreJs.match(/id:uid\(\),title,desc,/g) || []).length === 2 && coreJs.includes('ev.desc=desc') &&
-    coreJs.includes('desc:eventDesc(ev)') && (coreJs.match(/  lpFillEventDesc\(ev\);/g) || []).length === 2);
+    coreJs.includes('ev.desc=desc') &&
+    (coreJs.match(/desc:eventDesc\(ev\)/g) || []).length === 2 &&
+    (coreJs.match(/  lpFillEventDesc\(ev\);/g) || []).length === 3);
   check('v16.6 description is user content (never translated) and labels are translated',
     langJs.includes('.lp-ev-desc') && langJs.includes('توضیحات (اختیاری) — با زدن روی بلوک در تقویم نمایش داده می‌شود'));
 
