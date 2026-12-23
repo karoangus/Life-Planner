@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">برنامه‌ریز هوشمند زندگی</string>
+    <string name="title_activity_main">برنامه‌ریز هوشمند زندگی</string>
+    <string name="package_name">com.karoangus.lifeplanner</string>
+    <string name="custom_url_scheme">com.karoangus.lifeplanner</string>
+</resources>

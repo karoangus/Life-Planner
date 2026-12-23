@@ -12,7 +12,7 @@
 </p>
 
 <p align="center">
-  <img src="https://img.shields.io/badge/نسخه-24.24-00e5ff?style=for-the-badge&logoColor=white" alt="Version 24.24" />
+  <img src="https://img.shields.io/badge/نسخه-24.25-00e5ff?style=for-the-badge&logoColor=white" alt="Version 24.24" />
   <img src="https://img.shields.io/badge/نوع_برنامه-PWA_آفلاین-2ee6a6?style=for-the-badge" alt="PWA Offline" />
   <img src="https://img.shields.io/badge/وابستگی-صفر_(Pure_JS)-8b6bff?style=for-the-badge" alt="Zero Dependencies" />
   <img src="https://img.shields.io/badge/حریم_خصوصی-LocalFirst_(100%25)-ff5470?style=for-the-badge" alt="Privacy First" />
@@ -333,6 +333,14 @@ npm test
 ---
 
 ## 🆕 تاریخچه تغییرات نسخه‌های اخیر
+
+### ✨ نسخه 24.25 — نسخه دسکتاپ (ویندوز) و اندروید + آپدیت داخل برنامه
+
+- پوسته‌ی **Electron** (ویندوز) و **Capacitor** (اندروید): برنامه «خودش» است — همون فایل‌های وب داخل یک پنجره/آیکون بومی؛ هیچ قابلیت اضافه یا کم نشده. (`electron/`, `capacitor.config.json`, `android/`)
+- کارت «📴 آفلاین و اینترنت ملی» یک بلوک کوچک «🔄 به‌روزرسانی برنامه» گرفته: برنامه `update-manifest.json` (چند صد بایت) را می‌گیرد و در صورت نسخه‌ی جدید، در تنظیمات «🆕 نسخه جدید منتشر شده است» نوشته و دکمه‌ی **دانلود** نشان می‌دهد. در ویندوز دکمه‌ی **⚡ دانلود مستقیم (کم‌حجم)** هم هست — فقط بایت‌های تغییری‌شده دانلود می‌شود.
+- در مرورگر/PWA ماژول آپدیت بومی هیچ کاری نمی‌کند؛ مسیر آپدیت وب (app-version.json + service worker) دست‌نخورده است.
+- بیلد خودکار با GitHub Actions: `.github/workflows/build-releases.yml` هر نسخه‌ی جدید را EXE + APK می‌سازد و به‌عنوان GitHub Release منتشر می‌کند. مستندات: `docs/desktop-mobile-build.md`
+- نسخه به `24.25` و کش به `const CACHE_NAME = 'life-planner-cache-v124';` تغییر کرد.
 
 ### ✨ نسخه 24.24 — روشن شدن فوری دسته‌بندی رویداد
 

@@ -1,0 +1,8 @@
+{
+  "appId": "com.karoangus.lifeplanner",
+  "appName": "برنامه‌ریز هوشمند زندگی",
+  "webDir": "webapp-dist",
+  "android": {
+    "backgroundColor": "#070a14"
+  }
+}
