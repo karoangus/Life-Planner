@@ -71,13 +71,19 @@ keytool -genkeypair -v \
 
 1. `LP_ANDROID_KEYSTORE_B64` — محتوای فایل keystore، base64:
    `base64 -w0 lifeplanner.keystore`
-2. `LP_ANDROID_KEY_PROPS_B64` — base64 یک فایل با این محتوا (نام فایل در CI `android/release.keystore` است):
+2. `LP_ANDROID_KEY_PROPS_B64` — base64 یک فایل با این محتوا (در CI keystore روی
+   `android/app/release.keystore` و فایل properties روی `android/key.properties` نوشته می‌شود؛
+   این دو مسیر باید با `android/app/build.gradle` یکی باشند):
    ```properties
    LP_STORE_FILE=release.keystore
    LP_STORE_PASSWORD=***
    LP_KEY_ALIAS=lifeplanner
    LP_KEY_PASSWORD=***
    ```
+
+> ℹ️ **برای v24.25:** key همین حالا (۲۰۲۶-۱۲-۲۳) ساخته شده و مقدار base64 هر دو
+> secret در گفت‌وگو داده شده — فقط کافیه در **Settings → Secrets and variables → Actions**
+> اضافه شوند. (توکن اپ دسترسی secrets ندارد، پس این کار باید دستی انجام شود.)
 
 `android/app/build.gradle` بلوک امضای `key.properties` را دارد؛ به‌محض موجود بودن secret‌ها
 CI خودکار `assembleRelease` می‌زند و هر نسخه‌ی بعدی **روی** نسخه‌ی قبلی نصب می‌شود (بدون حذف،
