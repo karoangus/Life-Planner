@@ -12,7 +12,7 @@
 </p>
 
 <p align="center">
-  <img src="https://img.shields.io/badge/نسخه-24.23-00e5ff?style=for-the-badge&logoColor=white" alt="Version 24.23" />
+  <img src="https://img.shields.io/badge/نسخه-24.24-00e5ff?style=for-the-badge&logoColor=white" alt="Version 24.24" />
   <img src="https://img.shields.io/badge/نوع_برنامه-PWA_آفلاین-2ee6a6?style=for-the-badge" alt="PWA Offline" />
   <img src="https://img.shields.io/badge/وابستگی-صفر_(Pure_JS)-8b6bff?style=for-the-badge" alt="Zero Dependencies" />
   <img src="https://img.shields.io/badge/حریم_خصوصی-LocalFirst_(100%25)-ff5470?style=for-the-badge" alt="Privacy First" />
@@ -333,6 +333,13 @@ npm test
 ---
 
 ## 🆕 تاریخچه تغییرات نسخه‌های اخیر
+
+### ✨ نسخه 24.24 — روشن شدن فوری دسته‌بندی رویداد
+
+- در فرم رویداد تقویم، دسته‌بندی با همان کلیک روشن می‌شود و کلیک دوباره آن را خاموش می‌کند.
+- زدن «➕ دسته جدید» دیگر انتخاب فعلی را خاموش نمی‌کند.
+- همین مشکل در فیلتر تگ یادداشت‌ها هم رفع شد.
+- نسخه به `24.24` و کش به `const CACHE_NAME = 'life-planner-cache-v123';` تغییر کرد.
 
 ### ✨ نسخه 24.23 — عنوان ثابت «استراحت» روی بلوک
 

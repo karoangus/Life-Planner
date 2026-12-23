@@ -127,7 +127,7 @@ try{
   /* ---------- 2. drag another event onto the faded one: clean stack ---------- */
   await page.evaluate(()=>{ document.querySelector('#weekGrid .lp-cal-wrap').scrollIntoView({block:'start'}); });
   await new Promise(resolve=>setTimeout(resolve,100));
-  /* v24.23 — every save kicks off the 480ms scroll-to-calendar animation, and it
+  /* v24.24 — every save kicks off the 480ms scroll-to-calendar animation, and it
      can still be running right here. Measuring while the window moves leaves the
      press ~1px off center: on a 30-minute block the title band is only dy 10–13
      (pixel-center hit-testing sends dy ≥ 13.5 to the bottom resize strip), so a
@@ -370,8 +370,8 @@ try{
     const r=await fetch('app-version.json?t='+Date.now(),{cache:'no-store'});
     return (await r.json()).version;
   });
-  assert.equal(version,'24.23');
-  ok('the app reports version 24.23');
+  assert.equal(version,'24.24');
+  ok('the app reports version 24.24');
 
   const offlinePage = await browser.newPage();
   const offlineErrors=[];

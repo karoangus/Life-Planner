@@ -787,6 +787,9 @@ document.querySelectorAll('.chip-group').forEach(g=>{
     const opt = e.target.closest('.chip-opt'); if(!opt) return;
     // Some chip groups own their selection state (they re-render themselves
     // after a click); let their handlers manage it instead of the generic toggle.
+    /* v24.24 — a chip handler may rebuild the group before the click bubbles here;
+       `opt` is then detached and the generic toggle would unlight the fresh chip. */
+    if(g.id==='eCats' || !g.contains(opt)) return;
     if(g.id==='taskFilters'){ g.querySelectorAll('.chip-opt').forEach(o=>o.classList.remove('sel')); opt.classList.add('sel'); renderTasks(opt.dataset.f); return; }
     if(g.id==='eDays'){ opt.classList.toggle('sel'); return; }
     if(g.id==='pomoTabs'){ g.querySelectorAll('.chip-opt').forEach(o=>o.classList.remove('sel')); opt.classList.add('sel'); showPomoTab(opt.dataset.pt); return; }
@@ -7551,7 +7554,7 @@ applyCrisisTheme(DB.crisis.active);
 checkCriticalCrisis();
 
 /* ============ APP UPDATE CHECK ============ */
-const LP_APP_VERSION='24.23';
+const LP_APP_VERSION='24.24';
 let lpUpdateShown=false;
 function showLifePlannerUpdate(v){
   if(lpUpdateShown)return;
