@@ -1,0 +1,356 @@
+'use strict';
+/* ============================================================
+   Life Planner — Electron main process (Windows shell)
+
+   The desktop app is the EXACT same web app (index.html + js/ +
+   css/ + audio/ …) served from a local loopback HTTP server, so
+   everything — service worker, fetch('app-version.json'),
+   localStorage, RTL UI, sounds — behaves exactly like the PWA.
+   The shell adds only:
+     • a Chromium window (pixel-identical rendering to the web app)
+     • update logic:
+         1) manifest check — update-manifest.json (GitHub Pages),
+            a few hundred bytes, drives the settings indicator;
+         2) electron-updater — differential (block-map) download of
+            the new installer when global internet is available.
+     • a minimal auto-hidden Edit/View menu (copy/paste, devtools).
+   No app feature is added or removed by this wrapper.
+   ============================================================ */
+const { app, BrowserWindow, Menu, ipcMain, shell, net } = require('electron');
+const http = require('http');
+const fs = require('fs');
+const path = require('path');
+
+const APP_ROOT = app.isPackaged
+  ? path.join(process.resourcesPath, 'app.asar')
+  : path.resolve(__dirname, '..');
+
+const USER_MODEL_ID = 'com.karoangus.lifeplanner';
+const MANIFEST_URL = 'https://karoangus.github.io/Life-Planner/update-manifest.json';
+const RELEASES_PAGE = 'https://github.com/karoangus/Life-Planner/releases/latest';
+const CHECK_INTERVAL_MS = 15 * 60 * 1000; // same cadence as the PWA's own poll
+
+const MIME = {
+  '.html': 'text/html; charset=utf-8',
+  '.js': 'text/javascript; charset=utf-8',
+  '.mjs': 'text/javascript; charset=utf-8',
+  '.css': 'text/css; charset=utf-8',
+  '.json': 'application/json; charset=utf-8',
+  '.webmanifest': 'application/manifest+json',
+  '.png': 'image/png',
+  '.jpg': 'image/jpeg',
+  '.jpeg': 'image/jpeg',
+  '.svg': 'image/svg+xml',
+  '.gif': 'image/gif',
+  '.ico': 'image/x-icon',
+  '.woff2': 'font/woff2',
+  '.woff': 'font/woff',
+  '.ttf': 'font/ttf',
+  '.otf': 'font/otf',
+  '.mp3': 'audio/mpeg',
+  '.ogg': 'audio/ogg',
+  '.wav': 'audio/wav',
+  '.txt': 'text/plain; charset=utf-8'
+};
+
+let win = null;
+let server = null;
+let appOrigin = '';
+let autoUpdater = null;
+
+/* The app calls itself "24.23" while package.json says "24.23.0".
+   Normalize to the app's language before comparing versions. */
+function normVersion(v) { return String(v || '').trim().replace(/\.0$/, ''); }
+function installedVersion() { return normVersion(app.getVersion()); }
+
+/* ---------------- static server (127.0.0.1 only) ---------------- */
+function startServer() {
+  return new Promise((resolve, reject) => {
+    server = http.createServer((req, res) => {
+      try {
+        let p = decodeURIComponent((req.url || '/').split('?')[0].split('#')[0]);
+        if (p === '/' || p === '') p = '/index.html';
+        const filePath = path.normalize(path.join(APP_ROOT, p));
+        if (filePath !== APP_ROOT && !filePath.startsWith(APP_ROOT + path.sep)) {
+          res.writeHead(403, { 'Content-Type': 'text/plain' });
+          res.end('forbidden');
+          return;
+        }
+        fs.stat(filePath, (err, st) => {
+          if (err || !st.isFile()) {
+            res.writeHead(404, { 'Content-Type': 'text/plain' });
+            res.end('not found');
+            return;
+          }
+          res.writeHead(200, {
+            'Content-Type': MIME[path.extname(filePath).toLowerCase()] || 'application/octet-stream',
+            'Cache-Control': 'no-cache'
+          });
+          fs.createReadStream(filePath)
+            .on('error', () => { try { res.destroy(); } catch (_) { /* noop */ } })
+            .pipe(res);
+        });
+      } catch (_) {
+        try { res.writeHead(500, { 'Content-Type': 'text/plain' }); res.end('error'); } catch (_) { /* noop */ }
+      }
+    });
+    server.on('error', reject);
+    server.listen(0, '127.0.0.1', () => resolve(server.address().port));
+  });
+}
+
+/* ---------------- update state (shared snapshot) ---------------- */
+const up = {
+  manifest: null,          // last successful manifest payload
+  latest: '',              // latest version string (normalized)
+  manifestPhase: 'idle',   // idle | checking | up-to-date | available | error
+  auPhase: 'idle',         // electron-updater pipeline phase
+  auProgress: 0,
+  autoAvailable: false
+};
+
+function currentPhase() {
+  if (up.auPhase === 'downloading' || up.auPhase === 'ready' || up.auPhase === 'available') return up.auPhase;
+  return up.manifestPhase || 'idle';
+}
+
+function snapshot() {
+  return {
+    platform: 'windows',
+    installed: installedVersion(),
+    phase: currentPhase(),
+    latest: up.latest,
+    progress: up.auProgress,
+    manifest: up.manifest,
+    auto: up.autoAvailable
+  };
+}
+
+function broadcast() {
+  if (win && !win.isDestroyed()) {
+    try { win.webContents.send('shell:update-state', snapshot()); } catch (_) { /* noop */ }
+  }
+}
+
+function fetchManifest() {
+  const ctrl = new AbortController();
+  const timer = setTimeout(() => { try { ctrl.abort(); } catch (_) { /* noop */ } }, 10000);
+  return net.fetch(MANIFEST_URL, { cache: 'no-store', signal: ctrl.signal })
+    .then(res => {
+      if (!res.ok) throw new Error('http ' + res.status);
+      return res.json();
+    })
+    .finally(() => clearTimeout(timer));
+}
+
+function checkManifest() {
+  up.manifestPhase = 'checking';
+  broadcast();
+  return fetchManifest()
+    .then(m => {
+      up.manifest = m || null;
+      const latest = normVersion(m && m.version);
+      if (latest && latest !== installedVersion()) {
+        up.manifestPhase = 'available';
+        if (!up.latest) up.latest = latest;
+      } else {
+        up.manifestPhase = 'up-to-date';
+      }
+      broadcast();
+      return snapshot();
+    })
+    .catch(e => {
+      up.manifestPhase = 'error';
+      broadcast();
+      return snapshot();
+    });
+}
+
+/* electron-updater (differential download from the GitHub release).
+   In unpackaged/dev mode this quietly does nothing. */
+function initAutoUpdater() {
+  try {
+    const { autoUpdater: au } = require('electron-updater');
+    autoUpdater = au;
+    autoUpdater.autoDownload = false;
+    autoUpdater.autoInstallOnAppQuit = false;
+    autoUpdater.logger = { info() {}, warn() {}, error() {}, debug() {} };
+    autoUpdater.on('checking-for-update', () => { up.auPhase = 'checking'; broadcast(); });
+    autoUpdater.on('update-available', info => {
+      up.auPhase = 'available';
+      up.autoAvailable = true;
+      if (info && info.version) up.latest = normVersion(info.version) || up.latest;
+      broadcast();
+    });
+    autoUpdater.on('update-not-available', () => {
+      if (up.auPhase !== 'downloading' && up.auPhase !== 'ready') up.auPhase = 'up-to-date';
+      broadcast();
+    });
+    autoUpdater.on('download-progress', p => {
+      up.auPhase = 'downloading';
+      up.auProgress = Math.round((p && p.percent) || 0);
+      broadcast();
+    });
+    autoUpdater.on('update-downloaded', () => { up.auPhase = 'ready'; up.auProgress = 100; broadcast(); });
+    autoUpdater.on('error', () => {
+      /* No global internet / release not published yet — the manifest
+         path above already told the story; stay quiet here. */
+      if (up.auPhase !== 'downloading' && up.auPhase !== 'ready') up.auPhase = 'idle';
+    });
+  } catch (_) {
+    autoUpdater = null;
+  }
+}
+
+function checkAutoUpdater() {
+  return new Promise(resolve => {
+    if (!autoUpdater) { resolve(); return; }
+    const done = () => resolve();
+    autoUpdater.on('error', done);
+    try { autoUpdater.checkForUpdates().then(done, done); } catch (_) { done(); }
+  });
+}
+
+/* ---------------- IPC ---------------- */
+function registerIpc() {
+  ipcMain.handle('shell:get-info', () => ({
+    platform: 'windows',
+    version: app.getVersion(),
+    installed: installedVersion(),
+    packaged: app.isPackaged,
+    manifestUrl: MANIFEST_URL,
+    releasesPage: RELEASES_PAGE
+  }));
+
+  ipcMain.handle('shell:open-external', (_e, url) => {
+    const u = String(url || '');
+    if (/^https?:\/\//i.test(u)) {
+      try { shell.openExternal(u); return true; } catch (_) { /* noop */ }
+    }
+    return false;
+  });
+
+  ipcMain.handle('shell:update-check', async () => {
+    try { await checkManifest(); } catch (_) { /* noop */ }
+    try { await checkAutoUpdater(); } catch (_) { /* noop */ }
+    return snapshot();
+  });
+
+  ipcMain.handle('shell:update-download', () => {
+    if (!autoUpdater) return snapshot();
+    up.auPhase = 'downloading';
+    up.auProgress = 0;
+    broadcast();
+    try { autoUpdater.downloadUpdate().catch(() => {}); } catch (_) { /* noop */ }
+    return snapshot();
+  });
+
+  ipcMain.handle('shell:update-install', () => {
+    if (autoUpdater) {
+      try { autoUpdater.quitAndInstall(); return true; } catch (_) { /* noop */ }
+    }
+    app.quit();
+    return true;
+  });
+}
+
+/* ---------------- window ---------------- */
+function createWindow(port) {
+  appOrigin = 'http://127.0.0.1:' + port;
+
+  win = new BrowserWindow({
+    width: 540,
+    height: 920,
+    minWidth: 380,
+    minHeight: 560,
+    show: false,
+    backgroundColor: '#070a14',
+    title: 'برنامه‌ریز هوشمند زندگی',
+    autoHideMenuBar: true,
+    webPreferences: {
+      preload: path.join(__dirname, 'preload.js'),
+      contextIsolation: true,
+      nodeIntegration: false,
+      spellcheck: false
+    }
+  });
+
+  /* Minimal menu (auto-hidden): keeps copy/paste + devtools working. */
+  Menu.setApplicationMenu(Menu.buildFromTemplate([
+    {
+      label: '&Edit',
+      submenu: [
+        { role: 'undo' }, { role: 'redo' }, { type: 'separator' },
+        { role: 'cut' }, { role: 'copy' }, { role: 'paste' },
+        { role: 'delete' }, { role: 'selectAll' }
+      ]
+    },
+    {
+      label: '&View',
+      submenu: [
+        { role: 'reload' }, { role: 'forceReload' }, { type: 'separator' },
+        { role: 'resetZoom' }, { role: 'zoomIn' }, { role: 'zoomOut' },
+        { type: 'separator' },
+        { role: 'togglefullscreen' }, { type: 'separator' },
+        { role: 'toggleDevTools' }
+      ]
+    }
+  ]));
+
+  /* External links (update downloads, GitHub) go to the system browser. */
+  win.webContents.setWindowOpenHandler(({ url }) => {
+    if (/^https?:\/\//i.test(url)) { try { shell.openExternal(url); } catch (_) { /* noop */ } }
+    return { action: 'deny' };
+  });
+  win.webContents.on('will-navigate', (e, url) => {
+    if (!url.startsWith(appOrigin)) {
+      e.preventDefault();
+      if (/^https?:\/\//i.test(url)) { try { shell.openExternal(url); } catch (_) { /* noop */ } }
+    }
+  });
+
+  win.once('ready-to-show', () => win.show());
+  win.on('closed', () => { win = null; });
+  win.loadURL(appOrigin + '/');
+}
+
+/* ---------------- lifecycle ---------------- */
+const gotLock = app.requestSingleInstanceLock();
+if (!gotLock) {
+  app.quit();
+} else {
+  app.on('second-instance', () => {
+    if (win) { if (win.isMinimized()) win.restore(); win.focus(); }
+  });
+
+  let bootPort = 0;
+
+  app.whenReady().then(async () => {
+    app.setAppUserModelId(USER_MODEL_ID);
+    initAutoUpdater();
+    registerIpc();
+    bootPort = await startServer();
+    createWindow(bootPort);
+
+    /* First silent check shortly after boot, then on the PWA cadence. */
+    setTimeout(() => {
+      checkManifest().catch(() => {});
+      checkAutoUpdater().catch(() => {});
+    }, 3000);
+    setInterval(() => {
+      checkManifest().catch(() => {});
+      checkAutoUpdater().catch(() => {});
+    }, CHECK_INTERVAL_MS);
+
+    app.on('activate', () => {
+      if (BrowserWindow.getAllWindows().length === 0 && bootPort) createWindow(bootPort);
+      else if (win) win.show();
+    });
+  });
+
+  /* This is a Windows desktop app: closing the window quits. */
+  app.on('window-all-closed', () => app.quit());
+  app.on('quit', () => {
+    if (server) { try { server.close(); } catch (_) { /* noop */ } }
+  });
+}

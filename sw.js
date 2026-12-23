@@ -58,6 +58,7 @@ const SHELL = [
   `./js/v22.js?v=${VERSION}`,
   `./js/rewards.js?v=${VERSION}`,
   `./js/offline.js?v=${VERSION}`,
+  `./js/shell-update.js?v=${VERSION}`,
   './audio/city_day.ogg',
   './audio/city_night.ogg',
   './audio/city_rain.ogg',

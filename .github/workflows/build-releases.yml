@@ -1,0 +1,219 @@
+# ============================================================
+# Life Planner — build the Windows EXE + Android APK and publish
+# them as a GitHub Release (the target of the in-app update check).
+#
+# Flow on every push to main whose version (app-version.json) is not
+# yet published as a release:
+#   tests → build EXE (windows-latest)  ┐
+#           build APK (ubuntu + Android)┴→ gh release v<version>
+#
+# Rebuilding the SAME version is skipped (bandwidth) — force it with
+# Actions → "Build & release" → Run workflow → force = true.
+#
+# One-time setup (repo owner): the GitHub App used for this repo needs
+# the "workflows" permission (GitHub → Settings → Apps → this app →
+# permissions → workflows). See ci/test.yml for the same note.
+#
+# Optional but recommended — a stable Android release key (otherwise
+# the APK is a debug build and each update requires uninstalling the
+# old version first, which WIPES its data): see docs/desktop-mobile-build.md
+# for the exact keytool command and the two secrets to add
+# (LP_ANDROID_KEYSTORE_B64, LP_ANDROID_KEY_PROPS_B64).
+# ============================================================
+name: Build & release (Windows + Android)
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      force:
+        description: "Force build+release even if the version is already published"
+        type: boolean
+        default: false
+
+permissions:
+  contents: write
+
+concurrency:
+  group: build-release
+  cancel-in-progress: false
+
+jobs:
+  test:
+    name: Tests
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm test
+
+  version:
+    name: Read version
+    runs-on: ubuntu-latest
+    outputs:
+      core: ${{ steps.v.outputs.core }}
+      full: ${{ steps.v.outputs.full }}
+    steps:
+      - uses: actions/checkout@v4
+      - id: v
+        run: |
+          CORE="$(node -p "require('./app-version.json').version")"
+          FULL="$(node -p "require('./package.json').version")"
+          echo "core=$CORE" >> "$GITHUB_OUTPUT"
+          echo "full=$FULL" >> "$GITHUB_OUTPUT"
+
+  changed:
+    name: Version changed?
+    runs-on: ubuntu-latest
+    outputs:
+      changed: ${{ steps.c.outputs.changed }}
+    steps:
+      - uses: actions/checkout@v4
+      - id: c
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          CORE="$(node -p "require('./app-version.json').version")"
+          LATEST="$(gh release view --json tagName --jq .tagName 2>/dev/null || true)"
+          LATEST="${LATEST#v}"
+          if [ -z "$LATEST" ] || [ "$LATEST" != "$CORE" ]; then
+            echo "changed=true" >> "$GITHUB_OUTPUT"
+            echo "version $CORE not yet released (latest: ${LATEST:-none})"
+          else
+            echo "changed=false" >> "$GITHUB_OUTPUT"
+            echo "v$CORE already released — skipping (use workflow_dispatch → force to rebuild)"
+          fi
+
+  build-windows:
+    name: Windows EXE
+    needs: [version, test, changed]
+    if: needs.changed.outputs.changed == 'true' || (github.event_name == 'workflow_dispatch' && inputs.force)
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Build
+        run: npx electron-builder --win --x64 --publish never
+      - name: Collect
+        shell: pwsh
+        run: |
+          $full = "${{ needs.version.outputs.full }}"
+          New-Item -ItemType Directory -Force out | Out-Null
+          $exe = Get-ChildItem "release-dist" -Filter "LifePlanner-$full-setup.exe" | Select-Object -First 1
+          if (-not $exe) {
+            Get-ChildItem "release-dist" | ForEach-Object { $_.Name } | Out-File $env:GITHUB_STEP_SUMMARY
+            throw "installer not found in release-dist/"
+          }
+          Copy-Item $exe.FullName "out/LifePlanner-$full-setup.exe"
+          $bm = Get-ChildItem "release-dist" -Filter "LifePlanner-$full-setup.exe.blockmap" -ErrorAction SilentlyContinue | Select-Object -First 1
+          if ($bm) { Copy-Item $bm.FullName "out/LifePlanner-$full-setup.exe.blockmap" }
+          # the .blockmap is what makes electron-updater's differential
+          # ("download only the changed bytes") updates possible
+      - uses: actions/upload-artifact@v4
+        with:
+          name: windows
+          path: out
+
+  build-android:
+    name: Android APK
+    needs: [version, test, changed]
+    if: needs.changed.outputs.changed == 'true' || (github.event_name == 'workflow_dispatch' && inputs.force)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - uses: actions/setup-java@v4
+        with:
+          distribution: zulu
+          java-version: '17'
+      - uses: android-actions/setup-android@v3
+      - run: npm ci
+      - run: npm run stage:web
+      - run: npx cap sync android
+      - name: Prepare signing
+        id: sign
+        run: |
+          if [ -n "${{ secrets.LP_ANDROID_KEYSTORE_B64 }}" ] && [ -n "${{ secrets.LP_ANDROID_KEY_PROPS_B64 }}" ]; then
+            echo "${{ secrets.LP_ANDROID_KEYSTORE_B64 }}" | base64 -d > android/release.keystore
+            echo "${{ secrets.LP_ANDROID_KEY_PROPS_B64 }}" | base64 -d > android/key.properties
+            echo "signed=release" >> "$GITHUB_OUTPUT"
+          else
+            echo "signed=debug" >> "$GITHUB_OUTPUT"
+          fi
+      - name: Build APK
+        working-directory: android
+        run: |
+          if [ "${{ steps.sign.outputs.signed }}" = "release" ]; then
+            ./gradlew assembleRelease --no-daemon
+          else
+            ./gradlew assembleDebug --no-daemon
+          fi
+      - name: Collect
+        run: |
+          V="${{ needs.version.outputs.full }}"
+          mkdir -p out
+          if [ -f android/app/build/outputs/apk/release/app-release.apk ]; then
+            cp "android/app/build/outputs/apk/release/app-release.apk" "out/LifePlanner-$V.apk"
+          elif [ -f android/app/build/outputs/apk/debug/app-debug.apk ]; then
+            cp "android/app/build/outputs/apk/debug/app-debug.apk" "out/LifePlanner-$V-debug.apk"
+          else
+            find android/app/build/outputs -type f 2>/dev/null || true
+            echo "no APK produced"
+            exit 1
+          fi
+      - uses: actions/upload-artifact@v4
+        with:
+          name: android
+          path: out
+
+  release:
+    name: Publish GitHub Release
+    needs: [version, test, build-windows, build-android]
+    if: needs.build-windows.result == 'success' && needs.build-android.result == 'success'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: windows
+          path: win
+      - uses: actions/download-artifact@v4
+        with:
+          name: android
+          path: apk
+      - name: Publish release
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          CORE="${{ needs.version.outputs.core }}"
+          TAG="v$CORE"
+          {
+            echo "## Life Planner v$CORE"
+            echo
+            echo "### 🪟 Windows (x64)"
+            ls -1 win
+            echo
+            echo "### 🤖 Android (APK)"
+            ls -1 apk
+          } > notes.md
+          if ls apk/*-debug.apk >/dev/null 2>&1; then
+            {
+              echo
+              echo "> ⚠️ این نسخه build آزمایشی (بدون امضای رسمی) است. برای نصب نسخه جدید باید اول نسخه قدیمی را **حذف** کنی (داده‌ها پاک می‌شوند — قبلش از «تنظیمات ← پشتیبان» یک خروجی بگیر). برای امضای رسمی مراحل را ببین: docs/desktop-mobile-build.md"
+            } >> notes.md
+          fi
+          # same version rebuilt → replace the release cleanly
+          gh release delete "$TAG" --yes 2>/dev/null || true
+          gh release create "$TAG" --title "Life Planner v$CORE" --notes-file notes.md win/* apk/*

@@ -1384,6 +1384,27 @@
   };
   for(var _k247 in EXTRA_V247){ if(Object.prototype.hasOwnProperty.call(EXTRA_V247, _k247)) EXACT[_k247] = EXTRA_V247[_k247]; }
 
+  /* v24.24: native shell updates (Electron/Android) — only visible inside the
+     native shells; the strings live in js/shell-update.js */
+  var EXTRA_V2424 = {
+    "🔄 به‌روزرسانی برنامه": "🔄 App updates",
+    "نسخه نصب‌شده:": "Installed version:",
+    "بررسی": "Check",
+    "در حال بررسی آپدیت…": "Checking for updates…",
+    "آخرین نسخه نصب است ✅": "You are on the latest version ✅",
+    "🆕 نسخه جدید منتشر شده است": "🆕 A new version is available",
+    "⬇️ در حال دریافت به‌روزرسانی…": "⬇️ Downloading the update…",
+    "✅ به‌روزرسانی آماده نصب است": "✅ Update ready to install",
+    "📡 بررسی آپدیت به اینترنت جهانی نیاز دارد.": "📡 Checking for updates needs global internet.",
+    "⬇️ دانلود نسخه جدید": "⬇️ Download new version",
+    "⚡ دانلود مستقیم (کم‌حجم)": "⚡ Direct download (small)",
+    "⚡ در حال دریافت…": "⚡ Downloading…",
+    "✅ نصب با ریستارت": "✅ Install (restart)",
+    "در حالت اینترنت ملی github باز نمی‌شود؛ وقتی اینترنت جهانی داری می‌توانی از لینک زیر نسخه را دریافت کنی:": "In national-internet mode github is not reachable; when you have global internet you can get the new version from the link below:",
+    "لینک دانلود از GitHub": "Download from GitHub"
+  };
+  for(var _k2424 in EXTRA_V2424){ if(Object.prototype.hasOwnProperty.call(EXTRA_V2424, _k2424)) EXACT[_k2424] = EXTRA_V2424[_k2424]; }
+
   /* ---------- digits ---------- */
   var FA_D = '۰۱۲۳۴۵۶۷۸۹';
   function latinDigits(s){
