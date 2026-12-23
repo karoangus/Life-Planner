@@ -12,7 +12,7 @@
 </p>
 
 <p align="center">
-  <img src="https://img.shields.io/badge/نسخه-24.25-00e5ff?style=for-the-badge&logoColor=white" alt="Version 24.24" />
+  <img src="https://img.shields.io/badge/نسخه-24.26-00e5ff?style=for-the-badge&logoColor=white" alt="Version 24.24" />
   <img src="https://img.shields.io/badge/نوع_برنامه-PWA_آفلاین-2ee6a6?style=for-the-badge" alt="PWA Offline" />
   <img src="https://img.shields.io/badge/وابستگی-صفر_(Pure_JS)-8b6bff?style=for-the-badge" alt="Zero Dependencies" />
   <img src="https://img.shields.io/badge/حریم_خصوصی-LocalFirst_(100%25)-ff5470?style=for-the-badge" alt="Privacy First" />
@@ -333,6 +333,11 @@ npm test
 ---
 
 ## 🆕 تاریخچه تغییرات نسخه‌های اخیر
+
+### ✨ نسخه 24.26 — رفع باگِ ریست‌شدن داده‌ها در نسخه ویندوز (EXE)
+
+- **رفع باگ مهم:** در نسخه ویندوز، هر بار که برنامه بسته و دوباره باز می‌شد همه‌ی داده‌ها (کارها، عادت‌ها، اهداف، یادداشت‌ها و…) از بین می‌رفت. علت: سرور محلیِ داخل پوسته‌ی Electron روی «پورت تصادفی» (listen(0)) بالا می‌آمد و مرورگر هر پورت را «منشأ» (origin) جداگانه می‌بیند؛ پس هر اجرا یعنی یک حافظه‌ی کاملاً خالی و تازة ظاهری. حالا سرور روی پورت **ثابت** راه‌اندازی می‌شود (با فالبک به پورت‌های جایگزین اگر اشغال باشند) و همه‌ی داده‌ها بین اجراها **دقیقاً حفظ می‌شوند**. (`electron/main.js`)
+- نسخه به `24.26` و کش به `const CACHE_NAME = 'life-planner-cache-v125';` تغییر کرد.
 
 ### ✨ نسخه 24.25 — نسخه دسکتاپ (ویندوز) و اندروید + آپدیت داخل برنامه
 
