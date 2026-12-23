@@ -134,19 +134,44 @@ jobs:
         with:
           node-version: 22
           cache: npm
-      - uses: actions/setup-java@v4
+      - uses: actions/setup-java@v5
         with:
           distribution: zulu
-          java-version: '17'
-      - uses: android-actions/setup-android@v3
+          # Java 21: the Capacitor-generated app/capacitor.build.gradle compiles
+          # with source/target compatibility 21
+          java-version: '21'
+      - name: Install Android SDK (cmdline-tools + platform 36)
+        # android-actions/setup-android@v3 failed on the runner; a manual
+        # install is transparent and lets us pin exactly what the project needs
+        # (AGP 8.13 + compileSdk 36, per android/variables.gradle).
+        env:
+          ANDROID_HOME: /usr/local/lib/android/sdk
+        run: |
+          set -e
+          mkdir -p "$ANDROID_HOME/cmdline-tools"
+          CLT_URL="$(curl -fsSL https://dl.google.com/android/repository/repository2-3.xml \
+            | grep -oE 'commandlinetools-linux-[0-9]+_latest\.zip' | head -1)"
+          [ -n "$CLT_URL" ] || CLT_URL="commandlinetools-linux-11076708_latest.zip"
+          curl -fsSL "https://dl.google.com/android/repository/${CLT_URL}" -o /tmp/clt.zip
+          unzip -q -o /tmp/clt.zip -d /tmp/clt
+          rm -rf "$ANDROID_HOME/cmdline-tools/latest"
+          mv /tmp/clt/cmdline-tools "$ANDROID_HOME/cmdline-tools/latest"
+          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --sdk_root="$ANDROID_HOME" --licenses > /dev/null || true
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --sdk_root="$ANDROID_HOME" \
+            "platform-tools" "platforms;android-36" "build-tools;36.0.0"
+          echo "ANDROID_HOME=$ANDROID_HOME" >> "$GITHUB_ENV"
+          echo "ANDROID_SDK_ROOT=$ANDROID_HOME" >> "$GITHUB_ENV"
       - run: npm ci
       - run: npm run stage:web
       - run: npx cap sync android
       - name: Prepare signing
         id: sign
+        # Paths must match android/app/build.gradle: key.properties is read
+        # from the ROOT project dir (android/), the keystore from the APP
+        # module dir (android/app/) because file() resolves there.
         run: |
           if [ -n "${{ secrets.LP_ANDROID_KEYSTORE_B64 }}" ] && [ -n "${{ secrets.LP_ANDROID_KEY_PROPS_B64 }}" ]; then
-            echo "${{ secrets.LP_ANDROID_KEYSTORE_B64 }}" | base64 -d > android/release.keystore
+            echo "${{ secrets.LP_ANDROID_KEYSTORE_B64 }}" | base64 -d > android/app/release.keystore
             echo "${{ secrets.LP_ANDROID_KEY_PROPS_B64 }}" | base64 -d > android/key.properties
             echo "signed=release" >> "$GITHUB_OUTPUT"
           else
