@@ -16,7 +16,7 @@
      • a minimal auto-hidden Edit/View menu (copy/paste, devtools).
    No app feature is added or removed by this wrapper.
    ============================================================ */
-const { app, BrowserWindow, Menu, ipcMain, shell, net } = require('electron');
+const { app, BrowserWindow, Menu, ipcMain, shell, net, Tray, nativeImage } = require('electron');
 const http = require('http');
 const fs = require('fs');
 const path = require('path');
@@ -57,6 +57,8 @@ let win = null;
 let server = null;
 let appOrigin = '';
 let autoUpdater = null;
+let tray = null;
+let quitFromTray = false;
 
 /* The app calls itself "24.23" while package.json says "24.23.0".
    Normalize to the app's language before comparing versions. */
@@ -286,6 +288,41 @@ function registerIpc() {
   });
 }
 
+/* ---------------- tray & background (Windows) ---------------- */
+
+/* v24.27 — reminders must keep firing after the window is closed. On
+   Windows the app therefore HIDES to the system tray instead of quitting:
+   the renderer (and its reminder timers) stay alive, notifications keep
+   appearing in the Action Center, and clicking one re-opens the window.
+   Quitting happens only through the tray menu. On other platforms (and if
+   tray creation fails) the old behaviour — quit when the window closes —
+   is kept. */
+function showMainWindow(){
+  if (win && !win.isDestroyed()) {
+    win.show();
+    if (win.isMinimized()) win.restore();
+    win.focus();
+  }
+}
+function buildTray(){
+  if (process.platform !== 'win32' || tray) return;
+  try {
+    let icon = nativeImage.createEmpty();
+    try {
+      const big = nativeImage.createFromPath(path.join(APP_ROOT, 'icon-512.png'));
+      if (!big.isEmpty()) icon = big.resize({ width: 32, height: 32 });
+    } catch (_) { /* fall back to the empty image — the tray still works */ }
+    tray = new Tray(icon);
+    tray.setToolTip('برنامه‌ریز هوشمند زندگی — فعال در پس‌زمینه');
+    tray.setContextMenu(Menu.buildFromTemplate([
+      { label: 'باز کردن برنامه', click: showMainWindow },
+      { type: 'separator' },
+      { label: 'خروج از برنامه', click: () => { quitFromTray = true; app.quit(); } }
+    ]));
+    tray.on('click', showMainWindow);
+  } catch (_) { tray = null; }
+}
+
 /* ---------------- window ---------------- */
 function createWindow(port) {
   appOrigin = 'http://127.0.0.1:' + port;
@@ -341,6 +378,18 @@ function createWindow(port) {
     }
   });
 
+  /* Clicking a web notification re-opens the (possibly hidden) window. */
+  win.webContents.on('notification-clicked', () => { showMainWindow(); });
+
+  /* v24.27: on Windows, closing the window hides it to the tray instead of
+     quitting, so scheduled reminders keep running (see buildTray). */
+  win.on('close', (e) => {
+    if (process.platform === 'win32' && tray && !quitFromTray) {
+      e.preventDefault();
+      win.hide();
+    }
+  });
+
   win.once('ready-to-show', () => win.show());
   win.on('closed', () => { win = null; });
   win.loadURL(appOrigin + '/');
@@ -352,7 +401,8 @@ if (!gotLock) {
   app.quit();
 } else {
   app.on('second-instance', () => {
-    if (win) { if (win.isMinimized()) win.restore(); win.focus(); }
+    /* v24.27: re-launching while the app is hiding in the tray re-opens it */
+    showMainWindow();
   });
 
   let bootPort = 0;
@@ -363,6 +413,7 @@ if (!gotLock) {
     registerIpc();
     bootPort = await startServer();
     createWindow(bootPort);
+    buildTray();
 
     /* First silent check shortly after boot, then on the PWA cadence. */
     setTimeout(() => {
@@ -380,7 +431,8 @@ if (!gotLock) {
     });
   });
 
-  /* This is a Windows desktop app: closing the window quits. */
+  /* v24.27: on Windows the window "closing" just hides it to the tray
+     (handled in createWindow), so this event only fires for a real quit. */
   app.on('window-all-closed', () => app.quit());
   app.on('quit', () => {
     if (server) { try { server.close(); } catch (_) { /* noop */ } }

@@ -2064,6 +2064,7 @@
     location.reload();
   }
   window.lpSetLang = setLang;
+  window.lpIsEnglish = () => isEnglish(); /* v24.27 — reminder bodies build themselves in the active language */
   window.setSettingsLanguage = function(v){ setLang(v); };
 
   function syncSettingsSelect(){

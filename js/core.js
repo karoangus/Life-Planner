@@ -240,9 +240,16 @@ async function sendNotification(title, body, options={}){
   try{
     if(!notificationSupported()) return false;
     if(Notification.permission!=='granted') return false;
+    // v24.27 — the icon is an ABSOLUTE url: a relative path does not resolve
+    // in the Electron shell's native notifications (the icon went missing).
+    const icon=location.origin+'/icon-192.png';
+    const payload={body,icon,badge:icon,dir:'rtl',lang:'fa',tag:options.tag||('lp-'+Date.now()),renotify:!!options.renotify};
     const reg=await ensureNotificationRegistration();
-    const payload={body,icon:'icon-192.png',badge:'icon-192.png',dir:'rtl',lang:'fa',tag:options.tag||('lp-'+Date.now()),renotify:!!options.renotify};
-    if(reg){ await reg.showNotification(title,payload); return true; }
+    if(reg){
+      try{ await reg.showNotification(title,payload); return true; }
+      catch(_){ /* v24.27 — showNotification can reject (environment without
+                    SW notifications); fall through to the plain constructor */ }
+    }
     const n=new Notification(title,payload); n.onclick=()=>window.focus(); return true;
   }catch(_){ return false; }
 }
@@ -4821,12 +4828,53 @@ function findEventConflict(candidate,ignoreId=null){
   }
   return null;
 }
+/* ============ v24.27 — RELIABLE EVENT REMINDERS ============
+   Three failure modes used to lose calendar reminders:
+   1) the app (re)started even ONE minute after an event began — the
+      next-occurrence math jumped a whole week ahead and the exact-minute
+      catch missed, so that day's reminder never rang at all;
+   2) a background tab throttles (or stops) long timers, so the setTimeout
+      hook could never fire;
+   3) the Windows shell quit when its window closed, so nothing ran in the
+      background at all (fixed in electron/main.js — the app now stays alive
+      in the tray and reminders keep firing).
+   The engine now rings for any occurrence that started within a grace
+   window (late, but not lost), re-checks whenever the app regains focus or
+   visibility, and never rings the same occurrence twice. */
+const REMINDER_GRACE_MS=15*60*1000;
 function reminderStorageKey(date,evId,day){
   return `lifePlanner_eventReminder_${date}_${evId}_${day}`;
 }
 const reminderTimers=new Map();
 function markReminderSent(key){ localStorage.setItem(key,String(Date.now())); }
 function reminderAlreadySent(key){ const v=Number(localStorage.getItem(key)||0); return v>0 && (Date.now()-v)<20*60*60*1000; }
+function reminderKeysPurge(){
+  // send-marks only exist to dedupe the same occurrence — anything older
+  // than a day can go, so localStorage cannot bloat over months
+  try{
+    const cutoff=Date.now()-24*60*60*1000; const stale=[];
+    for(let i=0;i<localStorage.length;i++){
+      const k=localStorage.key(i);
+      if(k && k.indexOf('lifePlanner_eventReminder_')===0 && Number(localStorage.getItem(k)||0)<=cutoff) stale.push(k);
+    }
+    stale.forEach(k=>{ try{ localStorage.removeItem(k); }catch(_){} });
+  }catch(_){}
+}
+function lastEventOccurrence(ev,now){
+  // the most recent occurrence at or before `now` (null only if the event
+  // has no days at all)
+  const nowDay=(now.getDay()+1)%7;
+  const nowMin=now.getHours()*60+now.getMinutes();
+  const mins=eventStartMinutes(ev);
+  let best=null;
+  eventDays(ev).forEach(day=>{
+    let ago=(nowDay-day+7)%7;
+    if(ago===0 && mins>nowMin) ago=7; // today's occurrence is still ahead → the last one was a week ago
+    const t=new Date(now); t.setHours(0,0,0,0); t.setDate(t.getDate()-ago); t.setHours(Math.floor(mins/60),mins%60,0,0);
+    if(!best||t>best) best=t;
+  });
+  return best;
+}
 function nextEventOccurrence(ev){
   const now=new Date();
   const nowDay=(now.getDay()+1)%7;
@@ -4835,43 +4883,65 @@ function nextEventOccurrence(ev){
   eventDays(ev).forEach(day=>{
     let delta=(day-nowDay+7)%7;
     const mins=eventStartMinutes(ev);
-    if(delta===0 && mins<=nowMin) delta=7;
+    if(delta===0 && mins<nowMin) delta=7; // strictly past today → next week (the current minute still counts)
     const target=new Date(now); target.setHours(0,0,0,0); target.setDate(target.getDate()+delta); target.setHours(Math.floor(mins/60),mins%60,0,0);
     if(!best||target<best) best=target;
   });
   return best;
+}
+function reminderBody(ev,lateMin){
+  const en=(typeof window.lpIsEnglish==='function')&&window.lpIsEnglish();
+  if(en) return lateMin<=2 ? `${ev.title} — started` : `${ev.title} — started ${lateMin} min ago`;
+  return lateMin<=2 ? `${ev.title} — شروع شد` : `${ev.title} — ${toFaDigits(lateMin)} دقیقه پیش شروع شده بود`;
+}
+async function checkEventReminders(){
+  if(Notification.permission!=='granted') return;
+  const now=new Date();
+  for(const ev of DB.events){
+    if(!ev.reminder||!lpEventActive(ev))continue;
+    const day=(now.getDay()+1)%7; const minute=now.getHours()*60+now.getMinutes();
+    // ring when the occurrence starts right now, or when it started within
+    // the grace window (the app was closed / the tab was backgrounded)
+    const last=(eventDays(ev).includes(day)&&eventStartMinutes(ev)===minute) ? now : lastEventOccurrence(ev,now);
+    if(!last||now.getTime()-last.getTime()>REMINDER_GRACE_MS)continue;
+    const ldate=dateToLocalISO(last); const lday=(last.getDay()+1)%7;
+    const key=reminderStorageKey(ldate,ev.id,lday);
+    if(reminderAlreadySent(key))continue;
+    markReminderSent(key);
+    const lateMin=Math.max(0,Math.round((now.getTime()-last.getTime())/60000));
+    await sendNotification('🔔 یادآوری Life Planner',reminderBody(ev,lateMin),{tag:`lp-${ev.id}-${ldate}`,renotify:true});
+  }
 }
 function scheduleEventReminder(ev){
   if(!ev.reminder||!lpEventActive(ev))return; // v24.12: a deactivated event never rings
   const old=reminderTimers.get(ev.id); if(old)clearTimeout(old);
   const target=nextEventOccurrence(ev); if(!target)return;
   const delay=Math.max(1000,target.getTime()-Date.now());
+  // the timer is only a wake-up: the actual (windowed + deduped) send
+  // happens inside checkEventReminders, so a late wake still works
   const timer=setTimeout(async()=>{
     reminderTimers.delete(ev.id);
-    const date=dateToLocalISO(target); const day=(target.getDay()+1)%7; const key=reminderStorageKey(date,ev.id,day);
-    if(!reminderAlreadySent(key) && Notification.permission==='granted'){
-      markReminderSent(key);
-      await ensureNotificationRegistration();
-      await sendNotification('🔔 یادآوری Life Planner',`${ev.title} — شروع شد`,{tag:`lp-${ev.id}-${date}`,renotify:true});
-    }
+    try{ await checkEventReminders(); }catch(_){}
     scheduleEventReminder(ev);
   },Math.min(delay,2147483647));
   reminderTimers.set(ev.id,timer);
 }
 function rescheduleAllEventReminders(){ reminderTimers.forEach(t=>clearTimeout(t)); reminderTimers.clear(); DB.events.filter(e=>e.reminder&&lpEventActive(e)).forEach(scheduleEventReminder); }
-async function checkEventReminders(){
-  if(Notification.permission!=='granted') return;
-  const now=new Date(); const day=(now.getDay()+1)%7; const minute=now.getHours()*60+now.getMinutes(); const date=todayISO();
-  for(const ev of DB.events){
-    if(!ev.reminder||!lpEventActive(ev)||!eventDays(ev).includes(day)||eventStartMinutes(ev)!==minute)continue;
-    const key=reminderStorageKey(date,ev.id,day); if(reminderAlreadySent(key))continue;
-    markReminderSent(key); await sendNotification('🔔 یادآوری Life Planner',`${ev.title} — شروع شد`,{tag:`lp-${ev.id}-${date}`,renotify:true});
-  }
-}
 function startEventReminderScheduler(){
   ensureNotificationRegistration();
-  checkEventReminders(); rescheduleAllEventReminders();
-  setInterval(checkEventReminders,15000);
+  reminderKeysPurge();
+  try{ checkEventReminders().catch(()=>{}); }catch(_){}
+  rescheduleAllEventReminders();
+  setInterval(()=>{ try{ checkEventReminders().catch(()=>{}); }catch(_){} },15000);
+  // v24.27: throttled/stopped background timers cannot swallow a reminder —
+  // whenever the app comes back to attention, re-check and re-arm at once
+  const catchUp=()=>{
+    if(document.hidden)return;
+    try{ checkEventReminders().catch(()=>{}); rescheduleAllEventReminders(); }catch(_){}
+  };
+  document.addEventListener('visibilitychange',catchUp);
+  window.addEventListener('focus',catchUp);
+  window.addEventListener('pageshow',catchUp);
 }
 function deleteEvent(id){ DB.events = DB.events.filter(x=>x.id!==id); save(); rescheduleAllEventReminders(); }
 function eventDays(e){ return e.days || (e.day!==undefined ? [e.day] : []); }
@@ -7554,7 +7624,7 @@ applyCrisisTheme(DB.crisis.active);
 checkCriticalCrisis();
 
 /* ============ APP UPDATE CHECK ============ */
-const LP_APP_VERSION='24.26';
+const LP_APP_VERSION='24.27';
 let lpUpdateShown=false;
 function showLifePlannerUpdate(v){
   if(lpUpdateShown)return;
