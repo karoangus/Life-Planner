@@ -53,6 +53,20 @@ const _themeToggleBtn = document.getElementById('themeToggleBtn'); if(_themeTogg
 
 /* ============ STORE ============ */
 const STORE_KEY = 'lifePlannerAI_v1';
+/* Quest cooldowns — declared HERE, before loadStore() and the DB migrations
+   below run, on purpose. questCooldownMs() reads these constants, and
+   rebasePendingQuestWait() may legitimately be reached while the store is
+   still being normalized. When these lived further down the file (v24.27),
+   an upgrading user whose pending wait was under 40 minutes hit
+   "Cannot access 'QUEST_COOLDOWN_MIN' before initialization" (TDZ) during
+   boot: the rest of this script never ran, the first render never happened
+   and the app sat on its boot skeletons forever — stuck on «loading».
+   v13: quest cooldown is 60 minutes; each level of the "Faster Quests"
+   skill reduces it by 4 minutes (min 40 minutes). Honest decline / time
+   off uses the 40-minute break (see questDeclineCooldownMs() below). */
+const QUEST_COOLDOWN_MIN = 60;
+const QUEST_COOLDOWN_STEP_MIN = 4;
+const QUEST_DECLINE_COOLDOWN_MIN = 40;
 const DAILY_CHECKLIST_PRIORITIES = ['critical','high','medium','low'];
 function normalizeDailyChecklists(value){
   if(!value || typeof value!=='object' || Array.isArray(value)) return {};
@@ -160,7 +174,9 @@ if(!DB.quest){ DB.quest = { current:null, nextAt: Date.now()+60*60*1000, waitSta
 if(DB.quest.waitStart===undefined) DB.quest.waitStart = Date.now();
 /* v17: «مرخصی» — when true, no new quest is generated until the user unticks it. */
 if(typeof DB.quest.leave!=='boolean') DB.quest.leave = false;
-rebasePendingQuestWait();
+/* v24.28: the pending-wait rebase runs right before the first render at the
+   bottom of this file — after every const is initialized and the store is
+   fully migrated — never here in the early migration path. */
 if(!DB.stats){ DB.stats = { tasksCompleted:0, questsCompleted:0, bestStreak:0 }; }
 if(DB.stats.perfectDays===undefined) DB.stats.perfectDays = 0;
 if(DB.stats.questsCompletedByDate===undefined) DB.stats.questsCompletedByDate = {};
@@ -1720,9 +1736,9 @@ function generateQuest(){
   };
 }
 /* v13: quest cooldown is 60 minutes; each level of the "Faster Quests"
-   skill reduces it by 4 minutes (min 40 minutes). */
-const QUEST_COOLDOWN_MIN = 60;
-const QUEST_COOLDOWN_STEP_MIN = 4;
+   skill reduces it by 4 minutes (min 40 minutes). The constants live at
+   the top of the file (STORE section) so no boot-time code can ever
+   reach them before initialization. */
 function questCooldownMs(){
   const tier = DB.skillTiers?.questCooldown || 0;
   return Math.max(40, QUEST_COOLDOWN_MIN - tier*QUEST_COOLDOWN_STEP_MIN) * 60*1000;
@@ -1732,24 +1748,28 @@ function questCooldownMs(){
    after this short break. v16.5: the short break is ONLY for this honest
    decline; running out of time is punished exactly like a deliberate skip
    (same XP penalty, same normal cooldown). */
-const QUEST_DECLINE_COOLDOWN_MIN = 40;
 function questDeclineCooldownMs(){ return QUEST_DECLINE_COOLDOWN_MIN * 60*1000; }
-/* v25: normalize a pending quest wait scheduled by an OLD build. Old builds
+/* Normalize a pending quest wait scheduled by an OLD build. Old builds
    used a 2-minute fresh-install wait and/or a 5-minute honest-decline break,
    both strictly shorter than the new 40-minute floor. If a wait is still in
    the future and its planned duration is strictly under 40 minutes, rebase it
    to the full current cooldown (60 min, or the 40-minute floor at tier 5).
    A fresh install (60 min) and a new honest-decline/leave break (exactly
-   40 min) stay untouched, and a tier-5 rebase is idempotent. No version flag. */
+   40 min) stay untouched, and a tier-5 rebase is idempotent. No version flag.
+   v24.28: this whole normalization is wrapped so it can NEVER break boot —
+   a cosmetic rebase must not be able to leave the app stuck on its loading
+   skeletons (that is exactly what an unguarded TDZ throw did in v24.27). */
 function rebasePendingQuestWait(){
-  if(DB.quest?.current) return;
-  const nextAt = DB.quest?.nextAt;
-  const waitStart = DB.quest?.waitStart;
-  if(typeof nextAt!=='number' || typeof waitStart!=='number') return;
-  if(nextAt <= Date.now()) return;
-  if(nextAt - waitStart >= 40*60*1000) return;
-  DB.quest.nextAt = Date.now() + questCooldownMs();
-  persist();
+  try{
+    if(DB.quest?.current) return;
+    const nextAt = DB.quest?.nextAt;
+    const waitStart = DB.quest?.waitStart;
+    if(typeof nextAt!=='number' || typeof waitStart!=='number') return;
+    if(nextAt <= Date.now()) return;
+    if(nextAt - waitStart >= 40*60*1000) return;
+    DB.quest.nextAt = Date.now() + questCooldownMs();
+    persist();
+  }catch(_){ /* keep the pending wait as-is; the app must still boot */ }
 }
 /* Honest-decline exit: drop the current quest and schedule the next one soon.
    Only abandonQuest() uses this; every other exit keeps the normal cooldown. */
@@ -7598,6 +7618,12 @@ function renderAll(){
 }
 checkStreakShields();
 renderPinnedNav();
+/* v24.28: normalize a pending quest wait left by an old build HERE — after
+   every const/function in this file is initialized, the store is fully
+   migrated and just before the first render. Calling it during the early
+   store migration (v24.27) crashed boot for upgrading users. */
+rebasePendingQuestWait();
+window.__lpBooted = true;
 renderAll();
 startEventReminderScheduler();
 setInterval(()=>{ const cv=document.getElementById('view-calendar'); if(cv&&cv.classList.contains('active')&&!lpGestureBusy()) renderCalendar(); },30000);
@@ -7643,7 +7669,7 @@ applyCrisisTheme(DB.crisis.active);
 checkCriticalCrisis();
 
 /* ============ APP UPDATE CHECK ============ */
-const LP_APP_VERSION='24.27';
+const LP_APP_VERSION='24.28';
 let lpUpdateShown=false;
 function showLifePlannerUpdate(v){
   if(lpUpdateShown)return;
