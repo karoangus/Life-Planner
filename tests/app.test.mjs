@@ -141,7 +141,7 @@ if (!useFallback) {
     check(`view renders: ${view}`, true, ''); // if we got here without new fatal errors, consider ok
   }
 
-  // 8) v16.5 — the honest decline stays free with the 5-minute break, while a
+  // 8) v16.5 — the honest decline stays free with the 40-minute break, while a
   // quest whose time runs out is punished EXACTLY like a deliberate skip
   // (same XP deduction via questSkipPenalty, same normal cooldown).
   // The card only rebuilds its HTML when the quest itself changes, so each step
@@ -168,11 +168,11 @@ if (!useFallback) {
     return { before, afterDecline, cleared, waitMin };
   });
   check('v16.5 declining a quest costs no XP', decline.afterDecline === decline.before && decline.cleared, JSON.stringify(decline));
-  check('v16.5 next quest after a decline arrives in 5 minutes', decline.waitMin === 5, 'waitMin=' + decline.waitMin);
+  check('v16.5 next quest after a decline arrives in 40 minutes', decline.waitMin === 40, 'waitMin=' + decline.waitMin);
 
   // expiry path: a quest whose deadline already passed deducts exactly the
   // same XP as a deliberate skip and uses the normal (default) cooldown —
-  // the 5-minute break is reserved for the honest decline only.
+  // the 40-minute break is reserved for the honest decline only.
   const expiry = await page.evaluate(() => {
     addXP(200); save(); // negative XP clamps at 0, so the pot has to be non-empty first
     const expected = questSkipPenalty(50);
@@ -187,7 +187,7 @@ if (!useFallback) {
       clearedOnExpiry: DB.quest.current === null, waitMin, normalMin };
   });
   check('v16.5 quest expiry deducts exactly the skip penalty', expiry.clearedOnExpiry && expiry.deducted === expiry.expected, JSON.stringify(expiry));
-  check('v16.5 quest expiry uses the normal cooldown (not the 5-minute decline break)', expiry.waitMin === expiry.normalMin && expiry.waitMin !== 5, JSON.stringify(expiry));
+  check('v16.5 quest expiry uses the normal cooldown (not the 40-minute decline break)', expiry.waitMin === expiry.normalMin && expiry.waitMin !== 40, JSON.stringify(expiry));
 
   const skip = await page.evaluate(() => {
     addXP(120); save(); // negative XP clamps at 0, so the pot has to be non-empty first
@@ -236,8 +236,8 @@ if (!useFallback) {
   check('v17 «مرخصی» stops new quests and costs no XP',
     leave.questPutAway && leave.xpAfter === leave.xpBefore && leave.stillNoQuest && leave.tickStaysChecked,
     JSON.stringify(leave));
-  check('v17 unticking «مرخصی» brings the quests back after the 5-minute break',
-    leave.backOn && leave.waitMin === 5, JSON.stringify(leave));
+  check('v17 unticking «مرخصی» brings the quests back after the 40-minute break',
+    leave.backOn && leave.waitMin === 40, JSON.stringify(leave));
 
   const leaveKept = await page.evaluate(async () => {
     setQuestLeave(true, true);         // silent: no toast during the test
@@ -1956,10 +1956,10 @@ if (!useFallback) {
     v215shop.shieldCap.includes('۰/۳') && v215shop.shieldCap.includes('۳ خرید باقی‌مانده') &&
     v215shop.themes === 4 && v215shop.themeCost === '۲۰۰ XP' && v215shop.buttons &&
     v215shop.discounted === '۱۸۰ XP' && /٪$/.test(v215shop.odds), JSON.stringify(v215shop));
-  check('v21.7 «کوئست سریع» has five tiers and the wait drops from 20 to 15 minutes',
-    v215shop.qcDots === 5 && v215shop.qcDesc.includes('۲۰ به ۱۵ دقیقه') &&
-    v215shop.qcButton === 'تیر بعدی (۰/۵) — ۱ امتیاز' && v215shop.cooldownBefore === 20 * 60000 &&
-    v215shop.cooldownAfter === 15 * 60000 && v215shop.qcTier === 5 && v215shop.qcMaxed &&
+  check('v21.7 «کوئست سریع» has five tiers and the wait drops from 60 to 40 minutes',
+    v215shop.qcDots === 5 && v215shop.qcDesc.includes('۶۰ به ۴۰ دقیقه') &&
+    v215shop.qcButton === 'تیر بعدی (۰/۵) — ۱ امتیاز' && v215shop.cooldownBefore === 60 * 60000 &&
+    v215shop.cooldownAfter === 40 * 60000 && v215shop.qcTier === 5 && v215shop.qcMaxed &&
     v215shop.pointsLeft === 0 && v215shop.refused && v215shop.otherSkills && v215shop.flatPrice &&
     v215shop.points === '۵', JSON.stringify(v215shop));
   check('no fatal JS errors after the v21.7 flow', pageErrors.length === 0, pageErrors.slice(0, 3).join(' | '));
@@ -2777,27 +2777,27 @@ if (!useFallback) {
   const fnBody = (name) => (coreJs.match(new RegExp('function ' + name + '\\(\\)\\{[\\s\\S]*?\\n\\}')) || [''])[0];
   const failBody = fnBody('failQuest'), abandonBody = fnBody('abandonQuest'), skipBody = fnBody('skipQuest');
 
-  check('v16.5 honest decline still costs no XP (5-minute break only)',
+  check('v16.5 honest decline still costs no XP (40-minute break only)',
     abandonBody.length > 0 && !abandonBody.includes('addXP(-') && abandonBody.includes('discardQuest()'),
     `abandonBody=${abandonBody.length}`);
 
   // ---------- v16.5: quest expiry punished exactly like a deliberate skip ----------
   // Both paths must share one penalty helper and the normal cooldown; only the
-  // honest decline keeps the short 5-minute break.
+  // honest decline keeps the short 40-minute break.
   check('v16.5 skip & expiry share one penalty helper (questSkipPenalty)',
     coreJs.includes('function questSkipPenalty') &&
     skipBody.includes('questSkipPenalty(') && failBody.includes('questSkipPenalty('),
     `skipBody=${skipBody.length} failBody=${failBody.length}`);
 
-  check('v16.5 quest expiry deducts XP with the normal cooldown (not the 5-minute break)',
+  check('v16.5 quest expiry deducts XP with the normal cooldown (not the 40-minute break)',
     failBody.includes('addXP(-') && failBody.includes('questCooldownMs()') &&
     !failBody.includes('discardQuest()') && !failBody.includes('questDeclineCooldownMs()'));
 
   check('v16.5 deliberate skip still costs XP with the normal cooldown',
     skipBody.includes('addXP(-') && skipBody.includes('questCooldownMs()'));
 
-  check('v16.5 decline button, no-penalty hint & 5-minute cooldown present',
-    coreJs.includes('QUEST_DECLINE_COOLDOWN_MIN = 5') && coreJs.includes('function discardQuest') &&
+  check('v16.5 decline button, no-penalty hint & 40-minute cooldown present',
+    coreJs.includes('QUEST_DECLINE_COOLDOWN_MIN = 40') && coreJs.includes('function discardQuest') &&
     coreJs.includes('function questDeclineCooldownMs') &&
     coreJs.includes('🚫 شرایط انجامش رو ندارم') && coreJs.includes('⏭️ ردش کن (با جریمه)') &&
     coreJs.includes('quest-actions-sub') && coreJs.includes('quest-no-penalty') &&
@@ -3058,7 +3058,7 @@ if (!useFallback) {
   check('v17 strings translated for English mode',
     ['🌴 مرخصی', 'تیک بزنی، دیگه کوئست نمیاد', '🍃 توی مرخصی هیچ XP ای کم نمی‌شه',
      '🌴 مرخصی فعال شد — تا تیکش رو برنداری کوئستی نمیاد',
-     '🎯 مرخصی تموم شد — کوئست بعدی تا ۵ دقیقه دیگه میاد',
+     '🎯 مرخصی تموم شد — کوئست بعدی تا ۴۰ دقیقه دیگه میاد',
      'کوئست‌ها متوقف شدن — هر وقت خواستی تیک «مرخصی» رو بردار تا دوباره شروع بشن.']
       .every(k => langJs.includes(k)) && langJs.includes('Time off'));
 
@@ -3326,13 +3326,13 @@ if (!useFallback) {
     !langJs.includes('🔔 نوتیفیکیشن هوشمند فعاله') &&
     indexHtml.includes('اعلانِ دائمیِ شمارش معکوس حذف شده تا مزاحم نباشد.'));
 
-  check('v21.7 «کوئست سریع» grew to five tiers and the wait really drops to 15 minutes',
+  check('v21.7 «کوئست سریع» grew to five tiers and the wait really drops to 40 minutes',
     /name:'کوئست سریع'[\s\S]{0,140}?maxTier:5/.test(coreJs) &&
-    coreJs.includes('(از ۲۰ به ۱۵ دقیقه)') && !coreJs.includes('۲۰ به ۱۷ دقیقه') &&
-    coreJs.includes('const QUEST_COOLDOWN_MIN = 20;') && coreJs.includes('const QUEST_COOLDOWN_STEP_MIN = 1;') &&
-    coreJs.includes('Math.max(5, QUEST_COOLDOWN_MIN - tier*QUEST_COOLDOWN_STEP_MIN)') &&
-    langJs.includes('"هر تیر ۱ دقیقه از زمان انتظار کوئست بعدی کم می‌کنه (از ۲۰ به ۱۵ دقیقه)":') &&
-    readme.includes('در ۵ تیر (از ۲۰ به ۱۵ دقیقه)'));
+    coreJs.includes('(از ۶۰ به ۴۰ دقیقه)') && !coreJs.includes('۲۰ به ۱۷ دقیقه') &&
+    coreJs.includes('const QUEST_COOLDOWN_MIN = 60;') && coreJs.includes('const QUEST_COOLDOWN_STEP_MIN = 4;') &&
+    coreJs.includes('Math.max(40, QUEST_COOLDOWN_MIN - tier*QUEST_COOLDOWN_STEP_MIN)') &&
+    langJs.includes('"هر تیر ۴ دقیقه از زمان انتظار کوئست بعدی کم می‌کنه (از ۶۰ به ۴۰ دقیقه)":') &&
+    readme.includes('در ۵ تیر (از ۶۰ به ۴۰ دقیقه)'));
 
   check('v21.7 the boss picker builds its own task and selects it for the fight',
     indexHtml.includes('id="bossNewTaskInput"') && indexHtml.includes('onclick="addBossTaskInline()"') &&

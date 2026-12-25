@@ -249,7 +249,7 @@
     /* ---- v17: «مرخصی» — the tick that pauses the quests ---- */
     "کوئست‌ها متوقف شدن — هر وقت خواستی تیک «مرخصی» رو بردار تا دوباره شروع بشن.": "Quests are paused — untick “Time off” whenever you want them back.",
     "🌴 مرخصی فعال شد — تا تیکش رو برنداری کوئستی نمیاد": "🌴 Time off is on — no quest arrives until you untick it",
-    "🎯 مرخصی تموم شد — کوئست بعدی تا ۵ دقیقه دیگه میاد": "🎯 Time off is over — the next quest arrives in 5 minutes",
+    "🎯 مرخصی تموم شد — کوئست بعدی تا ۴۰ دقیقه دیگه میاد": "🎯 Time off is over — the next quest arrives in 40 minutes",
     "🍃 توی مرخصی هیچ XP ای کم نمی‌شه": "🍃 Nothing is deducted from your XP while you are off",
     "تیک بزنی، دیگه کوئست نمیاد": "Tick it and no more quests arrive",
     "🌴 مرخصی": "🌴 Time off",
@@ -329,7 +329,7 @@
     "یه هدف بزرگ این هفته داری؟ بذار به یه باس تبدیلش کنیم و باهم شکستش بدیم.": "Got a big goal this week? Let's turn it into a boss and beat it together.",
     "۱۰ دقیقه یک سرگرمی غیرموبایلی انجام بده؛ مثل کتاب، نقاشی یا بازی رومیزی.": "Spend 10 minutes on a non-phone hobby; like a book, drawing or a board game.",
     "🛡️ یه Streak Shield خریدی! یه روز از‌دست‌رفته‌ی عادت‌ها رو جبران می‌کنه": "🛡️ You bought a Streak Shield! It makes up for one lost habit day",
-    "هر تیر ۱ دقیقه از زمان انتظار کوئست بعدی کم می‌کنه (از ۲۰ به ۱۵ دقیقه)": "Each tier cuts 1 minute off the wait for the next quest (from 20 to 15 minutes)",
+    "هر تیر ۴ دقیقه از زمان انتظار کوئست بعدی کم می‌کنه (از ۶۰ به ۴۰ دقیقه)": "Each tier cuts 4 minutes off the wait for the next quest (from 60 to 40 minutes)",
     "برای شروع بزن، یا چند ثانیه روی تایمر نگه‌دار برای فوکوس بی‌نهایت ♾️": "Tap to start, or hold the timer for a few seconds for infinite focus ♾️",
     "🔥 یک Streak Shield گرفتی — جلوی از دست رفتن یه روز استریک رو می‌گیره": "🔥 You got a Streak Shield — it stops you from losing a streak day",
     "۵ دقیقه فعالیت ورزشی سبک انجام بده؛ مثل اسکات، کشش یا راه رفتن تند.": "Do 5 minutes of light exercise; like squats, stretching or brisk walking.",
@@ -1283,7 +1283,7 @@
     "تیرها": "Tiers",
     "هزینه‌ی هر تیر ۱ امتیاز است و گران‌تر نمی‌شود. نقطه‌های زیر هر مهارت تیرهای گرفته‌شده را نشان می‌دهند و وقتی به سقف برسد «✓ تکمیل شده» جای دکمه می‌نشیند.": "Every tier costs 1 point and never gets more expensive. The dots under a skill show the tiers you have taken, and at the ceiling “✓ Completed” replaces the button.",
     "اثرِ فوری": "Immediate effect",
-    "«محافظ استریک» همان لحظه ۱ سپر رایگان می‌دهد، «چانه‌زن» قیمت‌های فروشگاه را جلوِ چشمت کم می‌کند و «کوئست سریع» تا ۵ تیر انتظارِ کوئست بعدی را از ۲۰ به ۱۵ دقیقه می‌رساند.": "“Streak Guard” hands you 1 free shield right away, “Bargainer” lowers the shop prices in front of your eyes, and “Quick Quest” cuts the wait for the next quest from 20 down to 15 minutes over 5 tiers.",
+    "«محافظ استریک» همان لحظه ۱ سپر رایگان می‌دهد، «چانه‌زن» قیمت‌های فروشگاه را جلوِ چشمت کم می‌کند و «کوئست سریع» تا ۵ تیر انتظارِ کوئست بعدی را از ۶۰ به ۴۰ دقیقه می‌رساند.": "“Streak Guard” hands you 1 free shield right away, “Bargainer” lowers the shop prices in front of your eyes, and “Quick Quest” cuts the wait for the next quest from 60 down to 40 minutes over 5 tiers.",
     /* weekly boss guide */
     "ساختِ باس": "Building the boss",
     "یک اسم بنویس و چند تسکِ انجام‌نشده را انتخاب کن. اگر تسکِ مناسبی نداری، همان‌جا پایینِ لیست تسکِ جدید بساز — ساخته و خودش برای باس انتخاب می‌شود و بعداً در بخش تسک‌ها هم هست.": "Write a name and pick a few open tasks. If you do not have the right tasks, build a new one right there under the list — it is created, selected for the boss automatically, and it is still in the tasks section afterwards.",
