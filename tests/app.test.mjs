@@ -2492,6 +2492,103 @@ if (!useFallback) {
   check('v24.11 the other section guides describe what the app really does now', v2411.dashboardGuide && v2411.calendarGuide && v2411.pomodoroGuide && v2411.settingsGuide, JSON.stringify(v2411));
   check('v24.11 manual entries survive backup and a store without them', v2411.inBackup && v2411.missingSafe && v2411.oldEngineGone, JSON.stringify(v2411));
 
+  // ============ v24.27: the reminder engine must not lose event notifications ============
+  {
+    /* Under the real app, notifications go to the OS — here a mock is swapped
+       in BEFORE the app scripts run so the test can see exactly what the
+       engine sends. The service worker is stubbed so the plain Notification
+       constructor is the path that runs (deterministic in headless). */
+    await page.evaluateOnNewDocument(() => {
+      window.__lpNotifs = [];
+      class LPNotification {
+        constructor(title, opts) { window.__lpNotifs.push({ title, opts: opts || {} }); }
+        close() {}
+      }
+      LPNotification.permission = 'granted';
+      LPNotification.requestPermission = () => Promise.resolve('granted');
+      window.Notification = LPNotification;
+      Object.defineProperty(Navigator.prototype, 'serviceWorker', {
+        configurable: true,
+        get: () => ({
+          register: () => Promise.reject(new Error('mocked for test')),
+          ready: Promise.reject(new Error('mocked for test')),
+          addEventListener: () => {},
+          getRegistration: () => Promise.resolve(null),
+          controller: null
+        })
+      });
+    });
+    await page.reload({ waitUntil: 'load' });
+    await new Promise(r => setTimeout(r, 1500));
+
+    /* (1) an event that STARTED 5 minutes ago still rings once the app opens
+          — the exact case that used to be lost forever (the timer jumped a
+          week ahead and the exact-minute check had already passed). */
+    const late = await page.evaluate(async () => {
+      const now = new Date();
+      const day = (now.getDay() + 1) % 7;
+      const m = now.getHours() * 60 + now.getMinutes();
+      let evDay = day, evStart = m - 5;
+      if (evStart < 0) { evDay = (day + 6) % 7; evStart = m - 5 + 1440; } // near midnight: use yesterday
+      DB.events.push({ id: 't2427late', title: 'تست رویداد دیررس', desc: '', days: [evDay], startMin: evStart, endMin: Math.min(2879, evStart + 45), reminder: true, active: true });
+      await checkEventReminders();
+      await new Promise(r => setTimeout(r, 250));
+      const fired = window.__lpNotifs.filter(n => (n.opts.body || '').includes('تست رویداد دیررس'));
+      return {
+        count: fired.length,
+        body: fired[0] ? (fired[0].opts.body || '') : '',
+        late: fired.length === 1 && fired[0].opts.body.includes('دقیقه پیش شروع شده بود'),
+        icon: fired.length > 0 && typeof fired[0].opts.icon === 'string' && fired[0].opts.icon.startsWith('http')
+      };
+    });
+    check('v24.27 an event that started minutes ago still rings when the app opens', late.count === 1 && late.late, JSON.stringify(late));
+    check('v24.27 notifications carry the app icon as an absolute URL', late.icon, JSON.stringify(late));
+
+    /* (2) the same occurrence never rings twice */
+    const dedupe = await page.evaluate(async () => {
+      const before = window.__lpNotifs.length;
+      await checkEventReminders();
+      await new Promise(r => setTimeout(r, 250));
+      return window.__lpNotifs.length === before;
+    });
+    check('v24.27 the same occurrence never rings twice', dedupe);
+
+    /* (3) an event starting at the exact current minute says «شروع شد» */
+    const onTime = await page.evaluate(async () => {
+      window.__lpNotifs.length = 0;
+      const now = new Date();
+      const day = (now.getDay() + 1) % 7;
+      const m = now.getHours() * 60 + now.getMinutes();
+      DB.events.push({ id: 't2427now', title: 'تست رویداد همین‌اکنون', desc: '', days: [day], startMin: m, endMin: Math.min(1439, m + 30), reminder: true, active: true });
+      await checkEventReminders();
+      await new Promise(r => setTimeout(r, 250));
+      const fired = window.__lpNotifs.filter(n => (n.opts.body || '').includes('تست رویداد همین‌اکنون'));
+      return {
+        count: fired.length,
+        body: fired[0] ? (fired[0].opts.body || '') : '',
+        onTime: fired.length === 1 && fired[0].opts.body.includes('— شروع شد')
+      };
+    });
+    check('v24.27 an event ringing at its start minute says «شروع شد»', onTime.onTime, JSON.stringify(onTime));
+
+    /* (4) a future event must NOT ring before its time (the timer is armed) */
+    const future = await page.evaluate(async () => {
+      window.__lpNotifs.length = 0;
+      const now = new Date();
+      const day = (now.getDay() + 1) % 7;
+      const m = now.getHours() * 60 + now.getMinutes();
+      DB.events.push({ id: 't2427future', title: 'تست رویداد آینده', desc: '', days: [day], startMin: (m + 45) % 1440, endMin: Math.min(2879, ((m + 45) % 1440) + 45), reminder: true, active: true });
+      rescheduleAllEventReminders();
+      await checkEventReminders();
+      await new Promise(r => setTimeout(r, 300));
+      /* leave the shared store as we found it */
+      DB.events = DB.events.filter(e => !['t2427late', 't2427now', 't2427future'].includes(e.id));
+      rescheduleAllEventReminders();
+      return window.__lpNotifs.length;
+    });
+    check('v24.27 a future event does not ring before its time', future === 0, 'notifs=' + future);
+  }
+
   await browser.close();
 } else {
   // FALLBACK: no browser available (restricted sandbox). Verify core logic via file inspection.
@@ -3540,6 +3637,28 @@ if (!useFallback) {
     ['Longest study day', 'Most topics in one day', 'Rewards guide', 'Daily plan progress',
      'not logged', 'Boss tab', 'Create your first reward'].every(en => langJs.includes(en)) &&
     readme.includes('### ✨ نسخه 24.11') && readme.includes('راهنمای شانزده بخش'));
+
+  // ---------- v24.27: reliable, well-behaved event reminders ----------
+  const mainJs = fs.readFileSync(path.join(ROOT, 'electron/main.js'), 'utf-8');
+  check('v24.27 a just-missed event still rings within a 15-minute grace window',
+    coreJs.includes('const REMINDER_GRACE_MS=15*60*1000') && coreJs.includes('function lastEventOccurrence(ev,now)') &&
+    coreJs.includes('now.getTime()-last.getTime()>REMINDER_GRACE_MS') && coreJs.includes('reminderBody(ev,lateMin)'));
+  check('v24.27 reminders re-check on focus/visibility/pageshow so throttled timers cannot swallow them',
+    coreJs.includes("document.addEventListener('visibilitychange',catchUp)") &&
+    coreJs.includes("window.addEventListener('focus',catchUp)") &&
+    coreJs.includes("window.addEventListener('pageshow',catchUp)"));
+  check('v24.27 notification icons are absolute URLs and a failed SW path falls back to the constructor',
+    coreJs.includes("icon=location.origin+'/icon-192.png'") &&
+    coreJs.includes('const n=new Notification(title,payload)'));
+  check('v24.27 old reminder send-marks are purged so localStorage cannot bloat',
+    coreJs.includes('function reminderKeysPurge()') &&
+    coreJs.includes("k.indexOf('lifePlanner_eventReminder_')===0"));
+  check('v24.27 the Windows shell hides to the tray on close and re-opens on notification click',
+    mainJs.includes('function buildTray()') && mainJs.includes("win.webContents.on('notification-clicked'") &&
+    mainJs.includes('quitFromTray = true; app.quit()'));
+  check('v24.27 reminder bodies respect the active language (EN via lpIsEnglish)',
+    langJs.includes('window.lpIsEnglish = () => isEnglish()') &&
+    coreJs.includes("typeof window.lpIsEnglish==='function'"));
 
   // The release version has to move consistently in the app, package metadata, docs and cache.
   const coreVer = (coreJs.match(/const LP_APP_VERSION='([^']+)'/) || [])[1];
