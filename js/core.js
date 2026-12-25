@@ -138,7 +138,7 @@ if(typeof DB.restColor!=='string' || !/^#[0-9a-fA-F]{6}$/.test(DB.restColor)) DB
 // Defensive migration for data created by older/broken builds.
 if(!DB.motivation || typeof DB.motivation!=='object') DB.motivation = { mood:'energize', custom:'', decks:{} }; if(typeof DB.motivation.custom!=='string') DB.motivation.custom = ''; if(!DB.motivation.decks || typeof DB.motivation.decks!=='object' || Array.isArray(DB.motivation.decks)) DB.motivation.decks = {};
 if(!DB.stats || typeof DB.stats!=='object') DB.stats = { tasksCompleted:0, questsCompleted:0, bestStreak:0 };
-if(!DB.quest || typeof DB.quest!=='object') DB.quest = { current:null, nextAt:Date.now()+2*60*1000, waitStart:Date.now(), bags:{} };
+if(!DB.quest || typeof DB.quest!=='object') DB.quest = { current:null, nextAt:Date.now()+60*60*1000, waitStart:Date.now(), bags:{} };
 if(!DB.pomodoro || typeof DB.pomodoro!=='object') DB.pomodoro = { settings:{focusMin:25,breakMin:5,goalMinutes:0}, session:null, history:{}, pendingNext:null };
 if(!Array.isArray(DB.pomodoro.manualData)) DB.pomodoro.manualData = [];
 if(!DB.xpBoost || typeof DB.xpBoost!=='object') DB.xpBoost = { activeUntil:0 };
@@ -156,10 +156,11 @@ if(typeof DB.streakShieldWeekly.weekStart!=='number') DB.streakShieldWeekly.week
 if(typeof DB.streakShieldWeekly.count!=='number') DB.streakShieldWeekly.count = 0;
 if(typeof DB.skillPoints!=='number') DB.skillPoints = 0;
 if(typeof DB.xpWallet!=='number') DB.xpWallet = DB.stats.totalXPEarned || 0;
-if(!DB.quest){ DB.quest = { current:null, nextAt: Date.now()+2*60*1000, waitStart: Date.now(), bags:{} }; }
+if(!DB.quest){ DB.quest = { current:null, nextAt: Date.now()+60*60*1000, waitStart: Date.now(), bags:{} }; }
 if(DB.quest.waitStart===undefined) DB.quest.waitStart = Date.now();
 /* v17: «مرخصی» — when true, no new quest is generated until the user unticks it. */
 if(typeof DB.quest.leave!=='boolean') DB.quest.leave = false;
+rebasePendingQuestWait();
 if(!DB.stats){ DB.stats = { tasksCompleted:0, questsCompleted:0, bestStreak:0 }; }
 if(DB.stats.perfectDays===undefined) DB.stats.perfectDays = 0;
 if(DB.stats.questsCompletedByDate===undefined) DB.stats.questsCompletedByDate = {};
@@ -1718,21 +1719,38 @@ function generateQuest(){
     expiresAt: null
   };
 }
-/* v13: quest cooldown is 20 minutes; each level of the "Faster Quests"
-   skill reduces it by 1 minute (min 5 minutes). */
-const QUEST_COOLDOWN_MIN = 20;
-const QUEST_COOLDOWN_STEP_MIN = 1;
+/* v13: quest cooldown is 60 minutes; each level of the "Faster Quests"
+   skill reduces it by 4 minutes (min 40 minutes). */
+const QUEST_COOLDOWN_MIN = 60;
+const QUEST_COOLDOWN_STEP_MIN = 4;
 function questCooldownMs(){
   const tier = DB.skillTiers?.questCooldown || 0;
-  return Math.max(5, QUEST_COOLDOWN_MIN - tier*QUEST_COOLDOWN_STEP_MIN) * 60*1000;
+  return Math.max(40, QUEST_COOLDOWN_MIN - tier*QUEST_COOLDOWN_STEP_MIN) * 60*1000;
 }
 /* v16.4: honestly declining a quest ("من شرایط انجام این کوئست رو ندارم")
    costs no XP — the quest is simply discarded and the next one shows up
    after this short break. v16.5: the short break is ONLY for this honest
    decline; running out of time is punished exactly like a deliberate skip
    (same XP penalty, same normal cooldown). */
-const QUEST_DECLINE_COOLDOWN_MIN = 5;
+const QUEST_DECLINE_COOLDOWN_MIN = 40;
 function questDeclineCooldownMs(){ return QUEST_DECLINE_COOLDOWN_MIN * 60*1000; }
+/* v25: normalize a pending quest wait scheduled by an OLD build. Old builds
+   used a 2-minute fresh-install wait and/or a 5-minute honest-decline break,
+   both strictly shorter than the new 40-minute floor. If a wait is still in
+   the future and its planned duration is strictly under 40 minutes, rebase it
+   to the full current cooldown (60 min, or the 40-minute floor at tier 5).
+   A fresh install (60 min) and a new honest-decline/leave break (exactly
+   40 min) stay untouched, and a tier-5 rebase is idempotent. No version flag. */
+function rebasePendingQuestWait(){
+  if(DB.quest?.current) return;
+  const nextAt = DB.quest?.nextAt;
+  const waitStart = DB.quest?.waitStart;
+  if(typeof nextAt!=='number' || typeof waitStart!=='number') return;
+  if(nextAt <= Date.now()) return;
+  if(nextAt - waitStart >= 40*60*1000) return;
+  DB.quest.nextAt = Date.now() + questCooldownMs();
+  persist();
+}
 /* Honest-decline exit: drop the current quest and schedule the next one soon.
    Only abandonQuest() uses this; every other exit keeps the normal cooldown. */
 function discardQuest(){
@@ -1817,7 +1835,7 @@ function abandonQuest(){
 }
 /* v16.5: the timer running out is punished EXACTLY like a deliberate skip —
    same XP deduction (questSkipPenalty) and same normal cooldown. The short
-   5-minute break is reserved for the honest "شرایطش رو ندارم" decline only. */
+   40-minute break is reserved for the honest "شرایطش رو ندارم" decline only. */
 function failQuest(){
   if(!DB.quest.current) return;
   const q = DB.quest.current;
@@ -1868,7 +1886,7 @@ function setQuestLeave(on, silent){
   save();
   renderQuestBox();
   if(!silent && was !== on){
-    toast(on ? '🌴 مرخصی فعال شد — تا تیکش رو برنداری کوئستی نمیاد' : '🎯 مرخصی تموم شد — کوئست بعدی تا ۵ دقیقه دیگه میاد');
+    toast(on ? '🌴 مرخصی فعال شد — تا تیکش رو برنداری کوئستی نمیاد' : '🎯 مرخصی تموم شد — کوئست بعدی تا ۴۰ دقیقه دیگه میاد');
   }
 }
 function toggleQuestLeave(on){ setQuestLeave(on); }
@@ -2874,8 +2892,8 @@ const SKILL_TREE = [
   { key:'criticalBonus', icon:'🔥', name:'قاتل بحران',     desc:'هر تیر +۵ XP برای هر تسک بحرانی که تموم می‌کنی',    maxTier:3 },
   { key:'streakGuard',   icon:'🛡️', name:'محافظ استریک',  desc:'هر تیر همون لحظه ۱ Streak Shield رایگان می‌گیری',  maxTier:5 },
   /* v21.7: five tiers instead of three — the wait for the next quest can now be
-     shortened all the way from 20 to 15 minutes. */
-  { key:'questCooldown', icon:'⏱️', name:'کوئست سریع',     desc:'هر تیر ۱ دقیقه از زمان انتظار کوئست بعدی کم می‌کنه (از ۲۰ به ۱۵ دقیقه)', maxTier:5 },
+     shortened all the way from 60 to 40 minutes. */
+  { key:'questCooldown', icon:'⏱️', name:'کوئست سریع',     desc:'هر تیر ۴ دقیقه از زمان انتظار کوئست بعدی کم می‌کنه (از ۶۰ به ۴۰ دقیقه)', maxTier:5 },
 ];
 const SKILL_TIER_COST = 1;   // flat: every tier of every skill costs 1 point
 function buySkillTier(key){
@@ -7457,10 +7475,11 @@ document.getElementById('importFile').onchange = (e)=>{
       DB.notes.forEach(n=>{ if(typeof n.pinned!=='boolean') n.pinned=false; if(!n.updatedAt) n.updatedAt=n.date||todayISO(); });
       DB.events.forEach(e=>{ if(typeof e.reminder!=='boolean') e.reminder=false; if(typeof e.active!=='boolean') e.active=true; });
       // run migration guards (same as after loadStore)
-      if(!DB.quest){ DB.quest = { current:null, nextAt: Date.now()+2*60*1000, waitStart: Date.now(), bags:{} }; }
+      if(!DB.quest){ DB.quest = { current:null, nextAt: Date.now()+60*60*1000, waitStart: Date.now(), bags:{} }; }
       if(DB.quest.waitStart===undefined) DB.quest.waitStart = Date.now();
       /* v17: a backup written before v17 simply comes back with «مرخصی» off */
       if(typeof DB.quest.leave!=='boolean') DB.quest.leave = false;
+      rebasePendingQuestWait();
       if(!DB.stats){ DB.stats = { tasksCompleted:0, questsCompleted:0, bestStreak:0 }; }
       if(DB.stats.perfectDays===undefined) DB.stats.perfectDays = 0;
       if(DB.stats.questsCompletedByDate===undefined) DB.stats.questsCompletedByDate = {};
