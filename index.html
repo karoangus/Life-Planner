@@ -9,15 +9,15 @@
 <link rel="icon" href="icon-192.png">
 <link rel="apple-touch-icon" href="icon-192.png">
 <link rel="preload" href="fonts/Vazirmatn-Variable.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="css/app.css?v=24.27">
-<link rel="stylesheet" href="css/design-system.css?v=24.27">
-<link rel="stylesheet" href="css/v20.css?v=24.27">
-<link rel="stylesheet" href="css/v213.css?v=24.27">
-<link rel="stylesheet" href="css/v22.css?v=24.27">
-<link rel="stylesheet" href="css/ui-refresh.css?v=24.27">
-<link rel="stylesheet" href="css/offline.css?v=24.27">
-<link rel="stylesheet" href="css/rewards.css?v=24.27">
-<link rel="stylesheet" href="css/workspace.css?v=24.27">
+<link rel="stylesheet" href="css/app.css?v=24.28">
+<link rel="stylesheet" href="css/design-system.css?v=24.28">
+<link rel="stylesheet" href="css/v20.css?v=24.28">
+<link rel="stylesheet" href="css/v213.css?v=24.28">
+<link rel="stylesheet" href="css/v22.css?v=24.28">
+<link rel="stylesheet" href="css/ui-refresh.css?v=24.28">
+<link rel="stylesheet" href="css/offline.css?v=24.28">
+<link rel="stylesheet" href="css/rewards.css?v=24.28">
+<link rel="stylesheet" href="css/workspace.css?v=24.28">
 
 <script>
 /* v16.2 — apply the saved Performance Mode before the first paint, so a phone
@@ -1094,7 +1094,7 @@ try{
       </div>
 
       <div class="card settings-card settings-version-card">
-        <div><div class="muted">🏷️ نسخه برنامه</div><strong id="settingsVersion">24.27</strong></div>
+        <div><div class="muted">🏷️ نسخه برنامه</div><strong id="settingsVersion">24.28</strong></div>
         <div class="muted">همه‌جا هماهنگ با نسخه فعلی</div>
       </div>
     </div>
@@ -1714,27 +1714,48 @@ try{
 <div class="toast" id="toast"></div>
 
 <!-- Motivational quotes and independent no-repeat decks -->
-<script src="js/motivation.js?v=24.27"></script>
-<script src="js/core.js?v=24.27"></script>
-<script src="js/enhancements.js?v=24.27"></script>
-<script src="js/sw-register.js?v=24.27"></script>
+<script src="js/motivation.js?v=24.28"></script>
+<script src="js/core.js?v=24.28"></script>
+<script src="js/enhancements.js?v=24.28"></script>
+<script src="js/sw-register.js?v=24.28"></script>
 
-<script src="js/pomodoro.js?v=24.27"></script>
+<script src="js/pomodoro.js?v=24.28"></script>
 <!-- v20: v19 script removed -->
-<script src="js/lang.js?v=24.27"></script>
-<script src="js/v16.js?v=24.27"></script>
-<script src="js/v162.js?v=24.27"></script>
-<script src="js/v21.js?v=24.27"></script>
+<script src="js/lang.js?v=24.28"></script>
+<script src="js/v16.js?v=24.28"></script>
+<script src="js/v162.js?v=24.28"></script>
+<script src="js/v21.js?v=24.28"></script>
 <!-- v21.3: section guides + «سه قدم اول» for a brand-new user -->
-<script src="js/v213.js?v=24.27"></script>
+<script src="js/v213.js?v=24.28"></script>
 <!-- v22: Liquid Glass switch + Aurora Prism celebration -->
-<script src="js/v22.js?v=24.27"></script>
+<script src="js/v22.js?v=24.28"></script>
 <!-- v24.8: recurring personal rewards + dashboard countdown -->
-<script src="js/rewards.js?v=24.27"></script>
+<script src="js/rewards.js?v=24.28"></script>
 <!-- v24.7: offline / national-internet persistence + PWA install -->
-<script src="js/offline.js?v=24.27"></script>
+<script src="js/offline.js?v=24.28"></script>
 <!-- v24.24: native-shell updates (Electron/Android); inert in browsers/PWA -->
-<script src="js/shell-update.js?v=24.27"></script>
+<script src="js/shell-update.js?v=24.28"></script>
+
+<script>
+/* v24.28 — boot watchdog: if core.js ever dies before its first render
+   (the v24.27 TDZ crash left upgrading users staring at the boot skeletons
+   forever), say so and offer a way out instead of an endless «loading».
+   core.js sets window.__lpBooted right before renderAll(); on a healthy
+   boot this timer is a no-op. */
+setTimeout(function(){
+  try{
+    if(window.__lpBooted) return;
+    if(!document.querySelector('#questCard .lp-sk, #todayTasks .lp-sk')) return;
+    var bar = document.createElement('div');
+    bar.setAttribute('role', 'alert');
+    bar.style.cssText = 'position:fixed;left:12px;right:12px;bottom:84px;z-index:99999;background:#1b2233;color:#fff;border:1px solid #ff8a8a;border-radius:14px;padding:14px;font-size:14px;line-height:1.9;box-shadow:0 10px 35px rgba(0,0,0,.45)';
+    bar.innerHTML = '⚠️ برنامه کامل بارگذاری نشد و روی حالت لودینگ ماند.<br>'
+      + '<button type="button" onclick="location.reload()" style="margin:4px 4px 0 0;padding:8px 14px;border:0;border-radius:10px;background:#00c2ff;color:#04121c;font-weight:700;cursor:pointer">↻ تلاش دوباره</button> '
+      + '<a href="life-planner-recovery.html" style="color:#8ab4ff">صفحه بازیابی داده‌ها</a>';
+    document.body.appendChild(bar);
+  }catch(e){}
+}, 8000);
+</script>
 
 </body>
 </html>

@@ -20,8 +20,8 @@
    • a new worker takes over immediately (skipWaiting + claim).
    ============================================================ */
 
-const VERSION = '24.27';
-const CACHE_NAME = 'life-planner-cache-v126';
+const VERSION = '24.28';
+const CACHE_NAME = 'life-planner-cache-v127';
 const OFFLINE_URL = './index.html';
 
 self.addEventListener('message', e => {
@@ -45,6 +45,9 @@ const SHELL = [
   `./css/workspace.css?v=${VERSION}`,
   './fonts/Vazirmatn-Variable.woff2',
   `./offline.html`,
+  /* v24.28: precached because the boot watchdog links here when the app
+     fails to start — it must work offline too. */
+  './life-planner-recovery.html',
   `./js/motivation.js?v=${VERSION}`,
   `./js/core.js?v=${VERSION}`,
   `./js/enhancements.js?v=${VERSION}`,

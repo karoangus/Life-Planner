@@ -254,6 +254,36 @@ if (!useFallback) {
   check('v17 «مرخصی» survives a reload and travels with the backup',
     leaveKept && leaveSurvived.on && leaveSurvived.inBackup, JSON.stringify(leaveSurvived));
 
+  // ---------- v24.28: an old-build pending quest wait must not brick boot ----------
+  // Regression: in v24.27 rebasePendingQuestWait() ran during the early store
+  // migration and read QUEST_COOLDOWN_MIN before its const initialization, so
+  // an upgrading user with a pending sub-40-minute wait crashed before the
+  // first render and sat on the boot skeletons («loading») forever. Seed
+  // exactly that state — a 20-minute planned wait, still in the future — reload
+  // and prove the app boots, the skeletons are replaced and the wait is
+  // rebased onto the full current cooldown.
+  const bootErrorsBefore = pageErrors.length;
+  await page.evaluate(() => {
+    const now = Date.now();
+    DB.quest = { current:null, nextAt: now + 10*60*1000, waitStart: now - 10*60*1000, bags:{}, leave:false };
+    save();
+  });
+  await page.reload({ waitUntil: 'load' });
+  await new Promise(r => setTimeout(r, 3000));
+  const bootFix = await page.evaluate(() => ({
+    booted: window.__lpBooted === true,
+    questSk: !!document.querySelector('#questCard .lp-sk'),
+    todaySk: !!document.querySelector('#todayTasks .lp-sk'),
+    currentNull: DB.quest.current === null,
+    waitMin: Math.round((DB.quest.nextAt - Date.now())/60000),
+    normalMin: Math.round(questCooldownMs()/60000),
+  }));
+  check('v24.28 upgrading with an old pending quest wait still boots (no stuck loading)',
+    bootFix.booted && !bootFix.questSk && !bootFix.todaySk && bootFix.currentNull &&
+    bootFix.waitMin >= bootFix.normalMin - 1 && bootFix.waitMin <= bootFix.normalMin &&
+    pageErrors.length === bootErrorsBefore,
+    JSON.stringify(bootFix) + ' errors=' + pageErrors.slice(bootErrorsBefore).join(' | '));
+
   // ---------- v16.6: calendar block description ----------
   await page.evaluate(() => showView('calendar'));
   const evDesc = await page.evaluate(async () => {
@@ -2795,6 +2825,18 @@ if (!useFallback) {
 
   check('v16.5 deliberate skip still costs XP with the normal cooldown',
     skipBody.includes('addXP(-') && skipBody.includes('questCooldownMs()'));
+
+  // v24.28: the cooldown constants must be initialized BEFORE the store is
+  // loaded/migrated, the boot-time rebase must run guarded and only right
+  // before the first render, and a boot watchdog must exist — together these
+  // stop an upgrading user from ever being stuck on the loading skeletons.
+  check('v24.28 quest cooldown constants init before the store (no TDZ boot crash)',
+    coreJs.indexOf('const QUEST_COOLDOWN_MIN = 60;') > -1 &&
+    coreJs.indexOf('const QUEST_COOLDOWN_MIN = 60;') < coreJs.indexOf('let DB = loadStore()') &&
+    coreJs.indexOf('const QUEST_DECLINE_COOLDOWN_MIN = 40;') < coreJs.indexOf('let DB = loadStore()') &&
+    /function rebasePendingQuestWait\(\)\{[\s\S]*?try\{/.test(coreJs) &&
+    coreJs.includes('rebasePendingQuestWait();\nwindow.__lpBooted = true;') &&
+    indexHtml.includes('__lpBooted') && indexHtml.includes('life-planner-recovery.html'));
 
   check('v16.5 decline button, no-penalty hint & 40-minute cooldown present',
     coreJs.includes('QUEST_DECLINE_COOLDOWN_MIN = 40') && coreJs.includes('function discardQuest') &&
