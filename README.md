@@ -12,7 +12,7 @@
 </p>
 
 <p align="center">
-  <img src="https://img.shields.io/badge/نسخه-24.31-00e5ff?style=for-the-badge&logoColor=white" alt="Version 24.24" />
+  <img src="https://img.shields.io/badge/نسخه-24.32-00e5ff?style=for-the-badge&logoColor=white" alt="Version 24.24" />
   <img src="https://img.shields.io/badge/نوع_برنامه-PWA_آفلاین-2ee6a6?style=for-the-badge" alt="PWA Offline" />
   <img src="https://img.shields.io/badge/وابستگی-صفر_(Pure_JS)-8b6bff?style=for-the-badge" alt="Zero Dependencies" />
   <img src="https://img.shields.io/badge/حریم_خصوصی-LocalFirst_(100%25)-ff5470?style=for-the-badge" alt="Privacy First" />
@@ -333,6 +333,12 @@ npm test
 ---
 
 ## 🆕 تاریخچه تغییرات نسخه‌های اخیر
+
+### ✨ نسخه 24.32 — شمارش معکوس بهتر: «مانده تا شروع» و نمایش ثانیه فقط در یک دقیقه‌ی آخر
+
+- **بلوک‌هایی که هنوز شروع نشده‌اند:** زیر مشخصات بلوک نوشته می‌شود چقدر مانده تا **شروع** آن، مثلاً «⏳ ۱ ساعت و ۵ دقیقه مانده تا شروع». وقتی بلوک شروع شد، همان شمارش به «مانده تا پایان» تبدیل می‌شود.
+- **ثانیه فقط در یک دقیقه‌ی آخر:** تا وقتی بیشتر از یک دقیقه مانده، فقط ساعت و دقیقه نشان داده می‌شود: «دو دقیقه مانده»، «یک دقیقه مانده». از زیر یک دقیقه به بعد ثانیه‌شمار می‌شود: «۵۹ ثانیه مانده» … «۱ ثانیه مانده» و در آخر «✅ تمام شد».
+- نسخه به `24.32` و کش به `const CACHE_NAME = 'life-planner-cache-v131';` تغییر کرد.
 
 ### ✨ نسخه 24.31 — شمارش معکوس تا پایان بلوک + اسکرول با دکمه‌ی راست از همه‌جا
 
