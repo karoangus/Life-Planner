@@ -348,13 +348,14 @@ try{
     DB.events=saved; save(); renderCalendar();
     return result;
   });
-  assert.deepEqual(quiet.children,['ev-title']);
+  // v24.30: the only corner mark left is the tiny red reminder dot (absolutely positioned)
+  assert.deepEqual(quiet.children,['ev-title','ev-rem-dot']);
   assert.deepEqual({cornerBadges:quiet.cornerBadges,after:quiet.after,text:quiet.text,border:quiet.borderWidth},
     {cornerBadges:0,after:'none',text:'جلسه با تیم محصول',border:'3px'});
   assert.ok(quiet.lines>=6,`only ${quiet.lines} lines of room`);
   assert.deepEqual({align:quiet.align,lineHeight:quiet.lineHeight,clamp:quiet.clamp},{align:'center',lineHeight:'13px',clamp:String(quiet.lines)});
   assert.ok(quiet.tooltip.includes('یادآور فعال') && quiet.tooltip.includes('توضیح دارد'),quiet.tooltip);
-  ok('v24.5 the block has no corner icons, keeps its difficulty frame, and gives the name full-height lines');
+  ok('v24.5 the block has no corner icons (only the v24.30 red reminder dot), keeps its difficulty frame, and gives the name full-height lines');
 
   const shapes = await page.evaluate(()=>{
     const saved=JSON.parse(JSON.stringify(DB.events));

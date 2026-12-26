@@ -2679,6 +2679,79 @@ if (!useFallback) {
     check('v24.29 the Firefox-style scrollbar stylesheet is loaded and active', sb.found && sb.width === '10px', JSON.stringify(sb));
   }
 
+  // ============ v24.30: reminder dot on the block + notification switches ============
+  {
+    // 1) the dot: visible only for a live reminder, tiny, and it never moves the title
+    const dot = await page.evaluate(async () => {
+      showView('calendar');
+      DB.notifPrefs = {};
+      DB.events = [{ id: 'v230-a', title: 'نقطه تست', days: [2], startMin: 600, endMin: 660, reminder: true, active: true }];
+      save(); lpCalRenderSig = ''; renderCalendar();
+      const block = () => document.querySelector('#weekGrid .lp-cal-day[data-day="2"] .ev-block[data-event-id="v230-a"]');
+      const dotEl = () => block() && block().querySelector('.ev-rem-dot');
+      const titleRect = () => { const t = block().querySelector('.ev-title').getBoundingClientRect(); return [t.left, t.top, t.width, t.height].map(Math.round).join(','); };
+      const withDot = !!dotEl();
+      const titleWith = block() ? titleRect() : '';
+      const d = dotEl();
+      const r = d ? d.getBoundingClientRect() : null;
+      const b = block() ? block().getBoundingClientRect() : null;
+      const insideCorner = !!(r && b && r.right <= b.right + 0.5 && r.top >= b.top - 0.5 && r.top <= b.top + 12);
+      const size = r ? Math.max(r.width, r.height) : 999;
+      // the same event without the reminder: no dot, and the title is at the same spot
+      DB.events[0].reminder = false; save(); lpCalRenderSig = ''; renderCalendar();
+      const withoutDot = !!dotEl();
+      const titleWithout = block() ? titleRect() : '';
+      // reminder on, but the calendar switch is off: no dot either
+      DB.events[0].reminder = true; save();
+      DB.notifPrefs = { calendar: false }; lpCalRenderSig = ''; renderCalendar();
+      const switchedOff = !!dotEl();
+      // inactive event: no dot
+      DB.notifPrefs = {}; DB.events[0].active = false; save(); lpCalRenderSig = ''; renderCalendar();
+      const inactiveDot = !!dotEl();
+      DB.events[0].active = true; save();
+      return { withDot, insideCorner, size, titleSame: titleWith === titleWithout && titleWith !== '', withoutDot, switchedOff, inactiveDot, titleWith, titleWithout };
+    });
+    check('v24.30 a block with a live reminder shows a tiny red corner dot', dot.withDot && dot.insideCorner && dot.size <= 6, JSON.stringify(dot));
+    check('v24.30 the dot takes no room: the title stays exactly where it was', dot.titleSame, JSON.stringify(dot));
+    check('v24.30 no dot without a reminder, with the calendar switch off, or on an inactive event', !dot.withoutDot && !dot.switchedOff && !dot.inactiveDot, JSON.stringify(dot));
+
+    // 2) the switches really gate notifications, and the settings card reflects them
+    const sw = await page.evaluate(async () => {
+      const out = {};
+      showView('settings'); renderSettings();
+      out.statusShown = (document.getElementById('notifStatusText')?.textContent || '').length > 0;
+      out.cardThere = !!document.getElementById('notifSettingsCard');
+      window.__lpNativeNotifs = [];
+      const sent = async (kind, force) => { window.__lpNativeNotifs = []; const ok = await sendNotification('gate-' + kind, 'b', { kind, force: !!force }); return ok && window.__lpNativeNotifs.length === 1; };
+      out.defaultQuest = await sent('quest');
+      await setNotifPref('calendar', false);
+      out.calOff_calendar = await sent('calendar');
+      out.calOff_quest = await sent('quest');
+      out.calOff_checkbox = document.getElementById('notifPref-calendar').checked === false;
+      await setNotifPref('calendar', true);
+      out.calOn_calendar = await sent('calendar');
+      await setNotifPref('master', false);
+      out.masterOff_quest = await sent('quest');
+      out.masterOff_forced = await sent('general', true);
+      out.masterOff_childDisabled = document.getElementById('notifPref-calendar').disabled === true;
+      out.masterOff_card = document.getElementById('notifSettingsCard').classList.contains('notif-muted');
+      await setNotifPref('master', true);
+      out.masterOn_quest = await sent('quest');
+      out.masterOn_childEnabled = document.getElementById('notifPref-calendar').disabled === false;
+      window.__lpNativeNotifs = [];
+      await lpSendTestNotification();
+      out.testButton = window.__lpNativeNotifs.length === 1;
+      // a reminder can not be saved silently while its switch is off: the warning is a toast
+      await setNotifPref('calendar', true);
+      out.restored = notifKindOn('calendar') && notifKindOn('quest') && notifKindOn('rewards') && notifKindOn('master');
+      return out;
+    });
+    const swOk = sw.statusShown && sw.cardThere && sw.defaultQuest && !sw.calOff_calendar && sw.calOff_quest && sw.calOff_checkbox &&
+      sw.calOn_calendar && !sw.masterOff_quest && sw.masterOff_forced && sw.masterOff_childDisabled && sw.masterOff_card &&
+      sw.masterOn_quest && sw.masterOn_childEnabled && sw.testButton && sw.restored;
+    check('v24.30 the notification switches gate every kind, the test button works, the card reflects the state', swOk, JSON.stringify(sw));
+  }
+
   await browser.close();
 } else {
   // FALLBACK: no browser available (restricted sandbox). Verify core logic via file inspection.
@@ -3794,6 +3867,31 @@ if (!useFallback) {
         m.android.url.indexOf('/releases/download/v' + m.version + '/') >= 0;
       return okWin && okAnd;
     })());
+
+  // ---------- v24.30: reminder dot + notification switches ----------
+  const appCssNow = fs.readFileSync(path.join(ROOT, 'css/app.css'), 'utf-8');
+  const rewardsJs = fs.readFileSync(path.join(ROOT, 'js/rewards.js'), 'utf-8');
+  const enhancementsJs = fs.readFileSync(path.join(ROOT, 'js/enhancements.js'), 'utf-8');
+  const langJsNow = fs.readFileSync(path.join(ROOT, 'js/lang.js'), 'utf-8');
+  check('v24.30 the reminder dot is drawn only for a live reminder, is absolutely positioned and tiny',
+    coreJs.includes("'<span class=\"ev-rem-dot\" aria-hidden=\"true\"></span>'") &&
+    /e\.reminder && !inactive && !isRest && notifKindOn\('calendar'\)/.test(coreJs) &&
+    /\.ev-block \.ev-rem-dot\{position:absolute;[^}]*width:5px;height:5px;/.test(appCssNow));
+  check('v24.30 the notification switches exist in the settings page with a master switch and one per kind',
+    indexHtml.includes('id="notifSettingsCard"') && indexHtml.includes('id="notifPref-master"') &&
+    indexHtml.includes('id="notifPref-calendar"') && indexHtml.includes('id="notifPref-pomodoro"') &&
+    indexHtml.includes('id="notifPref-quest"') && indexHtml.includes('id="notifPref-rewards"') &&
+    indexHtml.includes('lpSendTestNotification()'));
+  check('v24.30 every notification path honours the switches (sendNotification, calendar engine, quests, rewards)',
+    coreJs.includes('if(!options.force && !notifKindOn(options.kind)) return false;') &&
+    coreJs.includes("if(!notifKindOn('calendar')) return; // v24.30") &&
+    coreJs.includes("{kind:'quest'}") && rewardsJs.includes("kind:'rewards'"));
+  check('v24.30 the switch state is stored with a safe default (missing key = on) and renders in settings',
+    coreJs.includes("return !(DB.notifPrefs && typeof DB.notifPrefs==='object' && DB.notifPrefs[key]===false);") &&
+    enhancementsJs.includes('renderNotifSettings()'));
+  check('v24.30 the new settings texts have English translations',
+    langJsNow.includes('"🔔 Notifications & reminders"') && langJsNow.includes('"🧪 Send a test notification"') &&
+    langJsNow.includes('"📅 Calendar event reminders"'));
 
   // The release version has to move consistently in the app, package metadata, docs and cache.
   const coreVer = (coreJs.match(/const LP_APP_VERSION='([^']+)'/) || [])[1];
