@@ -5258,7 +5258,7 @@ function unlinkBlockBelow(){
   save(); rescheduleAllEventReminders(); renderCalendar();
   lpAnnounceEventChange(`✂️ «${esc(ev.title)}» و «${esc(linked.ev.title)}» از هم جدا شدند`);
 }
-function onEventBlockClick(eventId, dayIdx){
+function onEventBlockClick(eventId, dayIdx, shift=0){
   const ev = DB.events.find(x=>x.id===eventId); if(!ev) return;
   /* v24.22 — a rest block has no action menu (no name, no color, no copy or
      link actions): tapping it opens its own stripped-down edit sheet —
@@ -5311,6 +5311,69 @@ function onEventBlockClick(eventId, dayIdx){
     meta.innerHTML+=`<div class="lp-event-trait-summary"><span class="lp-difficulty-dot" style="background:var(--neon)" aria-hidden="true"></span>🔗 متصل به «${esc(mates[0].title)}» — با هم جابه‌جا می‌شوند</div>`;
   }
   openModal('eventActionModalBg');
+  lpStartRemainTicker(ev, dayIdx, shift||0);
+}
+
+/* ============ v24.31 — «چقدر تا پایان این بلوک مانده» ============
+   The info sheet of a block counts down to the END of the exact block the
+   user tapped: hours, minutes and seconds, live, and under one minute only
+   seconds. `shift` is the grid offset the block was drawn with (0 for the
+   block on its own day, CAL_DAY_MIN for the night tail of a block that
+   started the day before), so the end is the real end of THIS block. */
+let lpRemainTimer=null;
+function lpBlockSpan(ev, dayIdx, shift){
+  const iso=weekDates()[dayIdx];
+  if(!iso) return null;
+  const [y,m,d]=iso.split('-').map(Number);
+  const startMs=new Date(y,m-1,d,0,eventStartMinutes(ev)+shift,0,0).getTime();
+  const endMs=new Date(y,m-1,d,0,eventEndMinutes(ev)+shift,0,0).getTime();
+  return Number.isFinite(startMs)&&Number.isFinite(endMs) ? {startMs,endMs} : null;
+}
+function lpFormatRemain(totalSec){
+  const en=(typeof window.lpIsEnglish==='function')&&window.lpIsEnglish();
+  const h=Math.floor(totalSec/3600), m=Math.floor((totalSec%3600)/60), s=totalSec%60;
+  const two=n=>String(n).padStart(2,'0');
+  if(en){
+    if(totalSec<60) return `${s} s`;
+    return (h?`${h} h ${two(m)} min `:`${m} min `)+`${two(s)} s`;
+  }
+  const f=n=>toFaDigits(n);
+  if(totalSec<60) return `${f(s)} ثانیه`;
+  return (h?`${f(h)} ساعت و `:'')+`${f(two(m))} دقیقه و ${f(two(s))} ثانیه`;
+}
+function lpRemainText(span, nowMs){
+  const en=(typeof window.lpIsEnglish==='function')&&window.lpIsEnglish();
+  const left=span.endMs-nowMs;
+  if(left<=0) return {text: en?'✅ This block is over':'✅ این بلوک تمام شده است', urgent:false, done:true};
+  const secs=Math.ceil(left/1000); // a 59.2 s left shows 60, the last second shows 1
+  const urgent=secs<60;
+  const notStarted=nowMs<span.startMs;
+  const label=en
+    ? (notStarted?'⏳ Ends in (not started yet): ':(urgent?'⏱️ Ends in: ':'⏳ Ends in: '))
+    : (notStarted?'⏳ تا پایان (هنوز شروع نشده): ':(urgent?'⏱️ تا پایان: ':'⏳ تا پایان: '));
+  return {text: label+lpFormatRemain(secs), urgent, done:false};
+}
+function lpStopRemainTicker(){
+  if(lpRemainTimer){ clearInterval(lpRemainTimer); lpRemainTimer=null; }
+}
+function lpStartRemainTicker(ev, dayIdx, shift){
+  lpStopRemainTicker();
+  const el=document.getElementById('eventActionRemain');
+  if(!el) return;
+  const span=lpBlockSpan(ev, dayIdx, shift);
+  if(!span){ el.style.display='none'; return; }
+  const paint=()=>{
+    const modal=document.getElementById('eventActionModalBg');
+    if(!modal || !modal.classList.contains('open')){ lpStopRemainTicker(); return; } // sheet closed
+    const r=lpRemainText(span, Date.now());
+    el.style.display='block';
+    el.textContent=r.text;
+    el.classList.toggle('urgent', r.urgent);
+    el.classList.toggle('done', r.done);
+    if(r.done) lpStopRemainTicker();
+  };
+  paint();
+  lpRemainTimer=setInterval(paint, 1000);
 }
 /* Copy just the selected occurrence, not the whole recurring series. Search
    minute by minute in both directions around its start, preferring later on a
@@ -7195,7 +7258,7 @@ function renderCalendar(){
       }
       attachEventDrag(el,e,d,shift);
       attachEventResize(el,e,d,shift,from,to);
-      el.onclick=()=>onEventBlockClick(e.id,d);
+      el.onclick=()=>onEventBlockClick(e.id,d,shift);
       col.appendChild(el);
       /* v24.21 — the dashed stitch. It belongs to the LOWER block and is only
          drawn while its partner ends exactly where this one starts, so the
@@ -7769,7 +7832,7 @@ applyCrisisTheme(DB.crisis.active);
 checkCriticalCrisis();
 
 /* ============ APP UPDATE CHECK ============ */
-const LP_APP_VERSION='24.30';
+const LP_APP_VERSION='24.31';
 let lpUpdateShown=false;
 function showLifePlannerUpdate(v){
   if(lpUpdateShown)return;
