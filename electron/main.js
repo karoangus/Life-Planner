@@ -16,7 +16,7 @@
      • a minimal auto-hidden Edit/View menu (copy/paste, devtools).
    No app feature is added or removed by this wrapper.
    ============================================================ */
-const { app, BrowserWindow, Menu, ipcMain, shell, net, Tray, nativeImage } = require('electron');
+const { app, BrowserWindow, Menu, ipcMain, shell, net, Tray, nativeImage, Notification: NativeNotification } = require('electron');
 const http = require('http');
 const fs = require('fs');
 const path = require('path');
@@ -59,6 +59,8 @@ let appOrigin = '';
 let autoUpdater = null;
 let tray = null;
 let quitFromTray = false;
+let notifyIcon = null;
+let dlWatchdog = null;
 
 /* The app calls itself "24.23" while package.json says "24.23.0".
    Normalize to the app's language before comparing versions. */
@@ -202,6 +204,23 @@ function checkManifest() {
 
 /* electron-updater (differential download from the GitHub release).
    In unpackaged/dev mode this quietly does nothing. */
+
+/* v24.29 — a stalled download must become a VISIBLE error, not an
+   eternal 0%. electron-updater has no stall detection: on a national
+   internet the GitHub asset CDN is unreachable, no progress event ever
+   arrives, and the UI froze. 90 s without any progress = failed. */
+function armDlWatchdog() {
+  if (dlWatchdog) clearTimeout(dlWatchdog);
+  dlWatchdog = setTimeout(() => {
+    dlWatchdog = null;
+    if (up.auPhase === 'downloading') {
+      up.auPhase = 'dl-failed';
+      up.auProgress = 0;
+      broadcast();
+    }
+  }, 90000);
+}
+
 function initAutoUpdater() {
   try {
     const { autoUpdater: au } = require('electron-updater');
@@ -223,13 +242,25 @@ function initAutoUpdater() {
     autoUpdater.on('download-progress', p => {
       up.auPhase = 'downloading';
       up.auProgress = Math.round((p && p.percent) || 0);
+      armDlWatchdog(); // any progress keeps the stall watchdog alive
       broadcast();
     });
-    autoUpdater.on('update-downloaded', () => { up.auPhase = 'ready'; up.auProgress = 100; broadcast(); });
+    autoUpdater.on('update-downloaded', () => {
+      if (dlWatchdog) { clearTimeout(dlWatchdog); dlWatchdog = null; }
+      up.auPhase = 'ready'; up.auProgress = 100; broadcast();
+    });
     autoUpdater.on('error', () => {
-      /* No global internet / release not published yet — the manifest
-         path above already told the story; stay quiet here. */
-      if (up.auPhase !== 'downloading' && up.auPhase !== 'ready') up.auPhase = 'idle';
+      /* Missing latest.yml, no global internet, blocked CDN — surface a
+         real failure when it happens mid-download, stay quiet otherwise
+         (the manifest path already told the story). */
+      if (up.auPhase === 'downloading') {
+        if (dlWatchdog) { clearTimeout(dlWatchdog); dlWatchdog = null; }
+        up.auPhase = 'dl-failed';
+        up.auProgress = 0;
+        broadcast();
+        return;
+      }
+      if (up.auPhase !== 'ready') up.auPhase = 'idle';
     });
   } catch (_) {
     autoUpdater = null;
@@ -275,8 +306,33 @@ function registerIpc() {
     up.auPhase = 'downloading';
     up.auProgress = 0;
     broadcast();
+    armDlWatchdog();
     try { autoUpdater.downloadUpdate().catch(() => {}); } catch (_) { /* noop */ }
     return snapshot();
+  });
+
+  /* v24.29 — native toast from the MAIN process. In a packaged app the
+     renderer's Web Notification / SW showNotification are unreliable
+     (SW can resolve without showing anything); this one is a real
+     Windows toast and it works while the window is hidden in the tray. */
+  ipcMain.handle('shell:notify', (_e, title, body) => {
+    try {
+      let icon = notifyIcon;
+      if (!icon) {
+        const img = nativeImage.createFromPath(path.join(APP_ROOT, 'icon-512.png'));
+        icon = img && !img.isEmpty() ? img : null;
+        if (icon) notifyIcon = icon;
+      }
+      const n = new NativeNotification({
+        title: String(title || ''),
+        body: String(body || ''),
+        icon: icon || undefined,
+        urgency: 'normal'
+      });
+      n.on('click', () => { showMainWindow(); });
+      n.show();
+      return true;
+    } catch (_) { return false; }
   });
 
   ipcMain.handle('shell:update-install', () => {
@@ -380,6 +436,11 @@ function createWindow(port) {
 
   /* Clicking a web notification re-opens the (possibly hidden) window. */
   win.webContents.on('notification-clicked', () => { showMainWindow(); });
+
+  /* v24.29 — keep the reminder timers running at FULL speed while the
+     window is hidden in the tray; without this Chromium throttles (or
+     stops) background timers and event reminders get late or lost. */
+  try { win.webContents.setBackgroundThrottling(false); } catch (_) { /* noop */ }
 
   /* v24.27: on Windows, closing the window hides it to the tray instead of
      quitting, so scheduled reminders keep running (see buildTray). */

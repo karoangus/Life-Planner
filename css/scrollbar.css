@@ -1,0 +1,52 @@
+/* ============================================================
+   Life Planner — Firefox-style scrollbars (v24.29)
+
+   Thin, rounded, quiet — replaces the stock thick Chromium
+   scrollbar in the PWA and the Electron shell. The rules use the
+   ::-webkit-scrollbar pseudo-elements, so they only affect
+   WebKit/Chromium engines (Chrome, Edge, Electron, Safari,
+   Samsung Internet). Standard Firefox already ships exactly this
+   look, so it is deliberately left untouched.
+
+   The transparent 2px border + background-clip keeps the thumb
+   slim inside the 10px gutter, like Firefox's.
+   ============================================================ */
+
+::-webkit-scrollbar{
+  width:10px;
+  height:10px;
+}
+::-webkit-scrollbar-track{
+  background:transparent;
+}
+::-webkit-scrollbar-corner{
+  background:transparent;
+}
+::-webkit-scrollbar-thumb{
+  background:rgba(255,255,255,.22);
+  border:2px solid transparent;
+  background-clip:padding-box;
+  border-radius:999px;
+}
+::-webkit-scrollbar-thumb:hover{
+  background:rgba(255,255,255,.38);
+  background-clip:padding-box;
+}
+::-webkit-scrollbar-thumb:active{
+  background:rgba(255,255,255,.52);
+  background-clip:padding-box;
+}
+
+/* light theme: a dark thumb reads best on pale backgrounds */
+html[data-theme="light"] ::-webkit-scrollbar-thumb{
+  background:rgba(15,23,42,.28);
+  background-clip:padding-box;
+}
+html[data-theme="light"] ::-webkit-scrollbar-thumb:hover{
+  background:rgba(15,23,42,.45);
+  background-clip:padding-box;
+}
+html[data-theme="light"] ::-webkit-scrollbar-thumb:active{
+  background:rgba(15,23,42,.58);
+  background-clip:padding-box;
+}

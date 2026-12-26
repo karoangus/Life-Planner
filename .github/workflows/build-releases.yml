@@ -118,6 +118,11 @@ jobs:
           if ($bm) { Copy-Item $bm.FullName "out/LifePlanner-$full-setup.exe.blockmap" }
           # the .blockmap is what makes electron-updater's differential
           # ("download only the changed bytes") updates possible
+          $yml = Get-ChildItem "release-dist" -Filter "latest.yml" -ErrorAction SilentlyContinue | Select-Object -First 1
+          if ($yml) { Copy-Item $yml.FullName "out/latest.yml" }
+          # latest.yml is electron-updater's UPDATE FEED — without it the
+          # in-app differential updater ("⚡ دانلود مستقیم") cannot find the
+          # new version and the download hangs at 0% forever
       - uses: actions/upload-artifact@v4
         with:
           name: windows

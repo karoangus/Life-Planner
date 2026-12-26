@@ -1396,6 +1396,8 @@
     "⬇️ در حال دریافت به‌روزرسانی…": "⬇️ Downloading the update…",
     "✅ به‌روزرسانی آماده نصب است": "✅ Update ready to install",
     "📡 بررسی آپدیت به اینترنت جهانی نیاز دارد.": "📡 Checking for updates needs global internet.",
+    "📡 دریافت آنلاین ناکام بود — احتمالاً به اینترنت جهانی دسترسی نیست": "📡 The online download failed — global internet is probably unavailable",
+    "دانلود از GitHub فقط با اینترنت جهانی (یا پراکسی/میرر) ممکن است؛ خود برنامه ۱۰۰٪ آفلاین کار می‌کند.": "Downloading from GitHub needs global internet (or a proxy/mirror); the app itself runs 100% offline.",
     "⬇️ دانلود نسخه جدید": "⬇️ Download new version",
     "⚡ دانلود مستقیم (کم‌حجم)": "⚡ Direct download (small)",
     "⚡ در حال دریافت…": "⚡ Downloading…",

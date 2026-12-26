@@ -124,6 +124,12 @@
     actions.appendChild(directBtn);
     actions.appendChild(installBtn);
 
+    var dlHint = el('div');
+    dlHint.id = 'shellUpdateDlHint';
+    dlHint.className = 'muted';
+    dlHint.style.cssText = 'display:none; margin-top:6px; font-size:11px; line-height:1.8;';
+    dlHint.appendChild(document.createTextNode('دانلود از GitHub فقط با اینترنت جهانی (یا پراکسی/میرر) ممکن است؛ خود برنامه ۱۰۰٪ آفلاین کار می‌کند.'));
+
     var errHint = el('div');
     errHint.id = 'shellUpdateErrorHint';
     errHint.className = 'muted';
@@ -139,13 +145,14 @@
     box.appendChild(head);
     box.appendChild(status);
     box.appendChild(actions);
+    box.appendChild(dlHint);
     box.appendChild(errHint);
     card.appendChild(box);
 
     els = {
       ver: verSpan, status: status, actions: actions,
       dlBtn: dlBtn, directBtn: directBtn, installBtn: installBtn,
-      errHint: errHint, checkBtn: checkBtn, ghBtn: ghBtn
+      errHint: errHint, checkBtn: checkBtn, ghBtn: ghBtn, dlHint: dlHint
     };
 
     checkBtn.addEventListener('click', function () { check(true); });
@@ -187,18 +194,21 @@
       els.status.appendChild(document.createTextNode('✅ به‌روزرسانی آماده نصب است'));
     } else if (phase === 'error') {
       els.status.appendChild(document.createTextNode('📡 بررسی آپدیت به اینترنت جهانی نیاز دارد.'));
+    } else if (phase === 'dl-failed') {
+      els.status.appendChild(document.createTextNode('📡 دریافت آنلاین ناکام بود — احتمالاً به اینترنت جهانی دسترسی نیست'));
     } else {
       els.status.appendChild(document.createTextNode('…'));
     }
 
     /* buttons */
-    var showActions = (phase === 'available' || phase === 'downloading' || phase === 'ready');
+    var showActions = (phase === 'available' || phase === 'downloading' || phase === 'ready' || phase === 'dl-failed');
     els.actions.style.display = showActions ? 'flex' : 'none';
-    els.errHint.style.display = (phase === 'error') ? '' : 'none';
+    els.errHint.style.display = (phase === 'error' || phase === 'dl-failed') ? '' : 'none';
+    els.dlHint.style.display = (phase === 'available' || phase === 'dl-failed') ? '' : 'none';
     if (!showActions) return;
 
     els.dlBtn.style.display = (phase === 'downloading') ? 'none' : '';
-    els.directBtn.style.display = (kind === 'electron' && (phase === 'available' || phase === 'downloading' || phase === 'ready')) ? '' : 'none';
+    els.directBtn.style.display = (kind === 'electron' && (phase === 'available' || phase === 'downloading' || phase === 'ready' || phase === 'dl-failed')) ? '' : 'none';
     els.installBtn.style.display = (phase === 'ready') ? '' : 'none';
     if (phase === 'downloading') {
       els.directBtn.textContent = '⚡ در حال دریافت… ' + Math.round(state.progress) + '٪';

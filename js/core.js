@@ -253,9 +253,30 @@ function ensureNotificationRegistration(){
 function notificationSupported(){
   return ('Notification' in window) && (location.protocol==='https:' || location.hostname==='localhost' || location.hostname==='127.0.0.1');
 }
+/* v24.29 — can a reminder actually be delivered right now? In the
+   Electron shell the main process shows a real Windows toast, so the
+   web Notification permission state is NOT a gate there (in packaged
+   apps it can stay 'default'/'granted' in ways that mislead — the OS
+   toast works regardless). Everywhere else the classic check applies. */
+function notificationsUsable(){
+  try{
+    if(window.electronShell && typeof window.electronShell.nativeNotify==='function') return true;
+  }catch(_){}
+  return notificationSupported() && Notification.permission==='granted';
+}
 async function sendNotification(title, body, options={}){
   try{
     if(!notificationSupported()) return false;
+    /* v24.29 — the Electron shell shows a REAL Windows toast from the
+       main process. In packaged apps the renderer/SW notification paths
+       are unreliable (SW showNotification can resolve without showing
+       anything), and this path also fires while the window is hidden in
+       the tray. */
+    try{
+      if(window.electronShell && typeof window.electronShell.nativeNotify==='function'){
+        if(await window.electronShell.nativeNotify(title, body)) return true;
+      }
+    }catch(_){}
     if(Notification.permission!=='granted') return false;
     // v24.27 — the icon is an ABSOLUTE url: a relative path does not resolve
     // in the Electron shell's native notifications (the icon went missing).
@@ -4746,7 +4767,9 @@ async function saveEvent(){
   if(endMin<=startMin||endMin>2880){toast('⚠️ بازه زمانی نامعتبره');return;}
 
   let reminder=isRest ? false : !!document.getElementById('eReminder').checked;
-  if(reminder && Notification.permission!=='granted'){
+  /* v24.29: in the Electron shell the main process shows native toasts,
+     so no web permission dance is needed before saving a reminder event */
+  if(reminder && !notificationsUsable()){
     if(!notificationSupported()){ toast('⚠️ اعلان روی این محیط در دسترس نیست'); return; }
     const permission=await Notification.requestPermission();
     if(permission!=='granted'){ toast('⛔ اول اجازه نوتیفیکیشن را بده، بعد رویداد را ذخیره کن'); document.getElementById('eReminder').checked=false; return; }
@@ -4933,7 +4956,7 @@ function reminderBody(ev,lateMin){
   return lateMin<=2 ? `${ev.title} — شروع شد` : `${ev.title} — ${toFaDigits(lateMin)} دقیقه پیش شروع شده بود`;
 }
 async function checkEventReminders(){
-  if(Notification.permission!=='granted') return;
+  if(!notificationsUsable()) return; // v24.29: native toasts in the shell, web permission elsewhere
   const now=new Date();
   for(const ev of DB.events){
     if(!ev.reminder||!lpEventActive(ev))continue;
@@ -7669,7 +7692,7 @@ applyCrisisTheme(DB.crisis.active);
 checkCriticalCrisis();
 
 /* ============ APP UPDATE CHECK ============ */
-const LP_APP_VERSION='24.28';
+const LP_APP_VERSION='24.29';
 let lpUpdateShown=false;
 function showLifePlannerUpdate(v){
   if(lpUpdateShown)return;
