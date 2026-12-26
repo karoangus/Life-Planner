@@ -9,16 +9,16 @@
 <link rel="icon" href="icon-192.png">
 <link rel="apple-touch-icon" href="icon-192.png">
 <link rel="preload" href="fonts/Vazirmatn-Variable.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="css/app.css?v=24.29">
-<link rel="stylesheet" href="css/design-system.css?v=24.29">
-<link rel="stylesheet" href="css/v20.css?v=24.29">
-<link rel="stylesheet" href="css/v213.css?v=24.29">
-<link rel="stylesheet" href="css/v22.css?v=24.29">
-<link rel="stylesheet" href="css/ui-refresh.css?v=24.29">
-<link rel="stylesheet" href="css/offline.css?v=24.29">
-<link rel="stylesheet" href="css/rewards.css?v=24.29">
-<link rel="stylesheet" href="css/workspace.css?v=24.29">
-<link rel="stylesheet" href="css/scrollbar.css?v=24.29">
+<link rel="stylesheet" href="css/app.css?v=24.30">
+<link rel="stylesheet" href="css/design-system.css?v=24.30">
+<link rel="stylesheet" href="css/v20.css?v=24.30">
+<link rel="stylesheet" href="css/v213.css?v=24.30">
+<link rel="stylesheet" href="css/v22.css?v=24.30">
+<link rel="stylesheet" href="css/ui-refresh.css?v=24.30">
+<link rel="stylesheet" href="css/offline.css?v=24.30">
+<link rel="stylesheet" href="css/rewards.css?v=24.30">
+<link rel="stylesheet" href="css/workspace.css?v=24.30">
+<link rel="stylesheet" href="css/scrollbar.css?v=24.30">
 
 <script>
 /* v16.2 — apply the saved Performance Mode before the first paint, so a phone
@@ -1033,6 +1033,22 @@ try{
         <p class="muted liquid-note">پیش‌نمایش بالایی زنده‌ست؛ همین حالا روشنش کن تا فرقش رو روی همین سه‌تا ببینی.</p>
       </div>
 
+      <!-- v24.30 — notification switches: the user decides what may ring -->
+      <div class="card settings-card notif-settings-card" id="notifSettingsCard">
+        <div class="card-head"><h3>🔔 اعلان‌ها و یادآورها</h3></div>
+        <p class="muted settings-help">هر نوع اعلان را جدا روشن یا خاموش کن. کلید «نمایش اعلان‌ها» همه‌چیز را یک‌جا قطع می‌کند. اعلان‌ها فقط از همین برنامه می‌آیند و داده‌هایت چیزی را به بیرون نمی‌فرستند.</p>
+        <div class="muted notif-status" id="notifStatusText" role="status"></div>
+        <label class="check-row notif-master"><input type="checkbox" id="notifPref-master" onchange="setNotifPref('master', this.checked)"><span>🔔 نمایش اعلان‌ها (کل برنامه)</span></label>
+        <div class="notif-list">
+          <label class="check-row"><input type="checkbox" id="notifPref-calendar" onchange="setNotifPref('calendar', this.checked)"><span>📅 یادآور رویدادهای تقویم</span></label>
+          <label class="check-row"><input type="checkbox" id="notifPref-pomodoro" onchange="setNotifPref('pomodoro', this.checked)"><span>🍅 شروع و پایان جلسه‌ی پومودورو</span></label>
+          <label class="check-row"><input type="checkbox" id="notifPref-quest" onchange="setNotifPref('quest', this.checked)"><span>🎯 مأموریت‌های جدید</span></label>
+          <label class="check-row"><input type="checkbox" id="notifPref-rewards" onchange="setNotifPref('rewards', this.checked)"><span>🎁 رسیدن زمان جایزه</span></label>
+        </div>
+        <button class="btn ghost" type="button" style="width:100%;justify-content:center;margin-top:10px;" onclick="lpSendTestNotification()">🧪 ارسال اعلان آزمایشی</button>
+        <p class="muted notif-help">اگر اعلان نیامد: تنظیمات ویندوز ← System ← Notifications را باز کن و مطمئن شو «Life Planner» روشن است و «Do not disturb» خاموش است.</p>
+      </div>
+
       <div class="card settings-card">
         <div class="card-head"><h3>📱 نوار پایین</h3></div>
         <p class="muted settings-help">ردیف اصلی نوار پایین را از حداقل ۲ تا حداکثر ۴ دکمه انتخاب و مرتب کن؛ حتی می‌توانی فقط ۲ میان‌بر کنار «بیشتر» داشته باشی. دکمه‌های اضافی اختیاری‌اند و تا ۵ مورد می‌توانی اضافه کنی.</p>
@@ -1095,7 +1111,7 @@ try{
       </div>
 
       <div class="card settings-card settings-version-card">
-        <div><div class="muted">🏷️ نسخه برنامه</div><strong id="settingsVersion">24.29</strong></div>
+        <div><div class="muted">🏷️ نسخه برنامه</div><strong id="settingsVersion">24.30</strong></div>
         <div class="muted">همه‌جا هماهنگ با نسخه فعلی</div>
       </div>
     </div>
@@ -1715,27 +1731,27 @@ try{
 <div class="toast" id="toast"></div>
 
 <!-- Motivational quotes and independent no-repeat decks -->
-<script src="js/motivation.js?v=24.29"></script>
-<script src="js/core.js?v=24.29"></script>
-<script src="js/enhancements.js?v=24.29"></script>
-<script src="js/sw-register.js?v=24.29"></script>
+<script src="js/motivation.js?v=24.30"></script>
+<script src="js/core.js?v=24.30"></script>
+<script src="js/enhancements.js?v=24.30"></script>
+<script src="js/sw-register.js?v=24.30"></script>
 
-<script src="js/pomodoro.js?v=24.29"></script>
+<script src="js/pomodoro.js?v=24.30"></script>
 <!-- v20: v19 script removed -->
-<script src="js/lang.js?v=24.29"></script>
-<script src="js/v16.js?v=24.29"></script>
-<script src="js/v162.js?v=24.29"></script>
-<script src="js/v21.js?v=24.29"></script>
+<script src="js/lang.js?v=24.30"></script>
+<script src="js/v16.js?v=24.30"></script>
+<script src="js/v162.js?v=24.30"></script>
+<script src="js/v21.js?v=24.30"></script>
 <!-- v21.3: section guides + «سه قدم اول» for a brand-new user -->
-<script src="js/v213.js?v=24.29"></script>
+<script src="js/v213.js?v=24.30"></script>
 <!-- v22: Liquid Glass switch + Aurora Prism celebration -->
-<script src="js/v22.js?v=24.29"></script>
+<script src="js/v22.js?v=24.30"></script>
 <!-- v24.8: recurring personal rewards + dashboard countdown -->
-<script src="js/rewards.js?v=24.29"></script>
+<script src="js/rewards.js?v=24.30"></script>
 <!-- v24.7: offline / national-internet persistence + PWA install -->
-<script src="js/offline.js?v=24.29"></script>
+<script src="js/offline.js?v=24.30"></script>
 <!-- v24.24: native-shell updates (Electron/Android); inert in browsers/PWA -->
-<script src="js/shell-update.js?v=24.29"></script>
+<script src="js/shell-update.js?v=24.30"></script>
 
 <script>
 /* v24.28 — boot watchdog: if core.js ever dies before its first render

@@ -248,7 +248,7 @@
         dueSignature = signature;
         fresh.forEach(r=>{
           r.notifiedFor = r.nextAt;
-          if(typeof sendNotification==='function') sendNotification('🎉 زمان جایزه‌ات رسیده!',r.note?`${r.title} — ${r.note}`:r.title,{tag:'lp-reward-'+r.id});
+          if(typeof sendNotification==='function') sendNotification('🎉 زمان جایزه‌ات رسیده!',r.note?`${r.title} — ${r.note}`:r.title,{tag:'lp-reward-'+r.id,kind:'rewards'});
         });
         if(fresh.length && typeof persist==='function') persist();
         renderRewards(); renderDashboardRewards();

@@ -81,6 +81,7 @@ function renderSettings(){
       toast(`🎨 تم ${THEME_META[id]?.label||id} فعال شد`);
     });
   }
+  if(typeof renderNotifSettings==='function') renderNotifSettings(); // v24.30
   const ver=document.getElementById('settingsVersion'); if(ver) ver.textContent=LP_APP_VERSION;
 }
 function openSettings(){

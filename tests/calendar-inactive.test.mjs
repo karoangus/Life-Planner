@@ -370,8 +370,8 @@ try{
     const r=await fetch('app-version.json?t='+Date.now(),{cache:'no-store'});
     return (await r.json()).version;
   });
-  assert.equal(version,'24.29');
-  ok('the app reports version 24.29');
+  assert.equal(version,'24.30');
+  ok('the app reports version 24.30');
 
   const offlinePage = await browser.newPage();
   const offlineErrors=[];

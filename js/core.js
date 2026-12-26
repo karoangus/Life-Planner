@@ -267,6 +267,9 @@ function notificationsUsable(){
 async function sendNotification(title, body, options={}){
   try{
     if(!notificationSupported()) return false;
+    /* v24.30 — the user's own switches (Settings → 🔔 اعلان‌ها). The test
+       button passes force:true so it always shows something. */
+    if(!options.force && !notifKindOn(options.kind)) return false;
     /* v24.29 — the Electron shell shows a REAL Windows toast from the
        main process. In packaged apps the renderer/SW notification paths
        are unreliable (SW showNotification can resolve without showing
@@ -333,6 +336,71 @@ function togglePomoNotifications(on){
   persist();
   renderPomoNotifyStatus();
   toast(on ? '🔔 اعلان‌های شروع و پایان جلسه روشن شد' : '🔕 اعلان‌های جلسه خاموش شد');
+}
+
+/* ============ v24.30 — NOTIFICATION SWITCHES (Settings → 🔔) ============
+   One master switch plus one switch per kind of notification. A missing
+   key means ON, so older stores and backups keep working unchanged. The
+   pomodoro switch is the existing DB.pomodoro.notifications flag, so the
+   two places that control it can never disagree. */
+const LP_NOTIF_PREF_KEYS=['master','calendar','quest','rewards'];
+function notifPrefOn(key){ return !(DB.notifPrefs && typeof DB.notifPrefs==='object' && DB.notifPrefs[key]===false); }
+function notifKindOn(kind){
+  if(!notifPrefOn('master')) return false;
+  if(!kind || kind==='general' || kind==='pomodoro') return true; // pomodoro has its own flag at the call sites
+  return notifPrefOn(kind);
+}
+function notifStatusText(){
+  if(!notifPrefOn('master')) return '🔕 همه‌ی اعلان‌ها خاموش است';
+  if(!notificationSupported()) return '⚠️ اعلان روی این محیط در دسترس نیست (نیاز به نسخه نصب‌شده یا HTTPS)';
+  try{ if(window.electronShell && typeof window.electronShell.nativeNotify==='function') return '✅ اعلان‌ها از طریق سیستم (اعلان ویندوز) فعال‌اند'; }catch(_){}
+  const p=Notification.permission;
+  if(p==='granted') return '✅ اعلان‌های مرورگر فعال‌اند';
+  if(p==='denied') return '⛔ اجازه‌ی اعلان داده نشده — از تنظیمات سایت/گوشی اجازه بده';
+  return '🔔 هنوز اجازه نگرفته‌ام — با روشن کردن هر گزینه از تو می‌پرسم';
+}
+function renderNotifSettings(){
+  const card=document.getElementById('notifSettingsCard');
+  if(!card) return;
+  const master=notifPrefOn('master');
+  const st=document.getElementById('notifStatusText');
+  if(st) st.textContent=notifStatusText();
+  const map={master:notifPrefOn('master'), calendar:notifPrefOn('calendar'), pomodoro:DB.pomodoro?.notifications!==false, quest:notifPrefOn('quest'), rewards:notifPrefOn('rewards')};
+  Object.keys(map).forEach(k=>{
+    const box=document.getElementById('notifPref-'+k);
+    if(!box) return;
+    box.checked=!!map[k];
+    if(k!=='master') box.disabled=!master;
+  });
+  card.classList.toggle('notif-muted', !master);
+}
+async function setNotifPref(kind,on){
+  on=!!on;
+  if(kind==='pomodoro'){
+    togglePomoNotifications(on);
+  }else{
+    if(!LP_NOTIF_PREF_KEYS.includes(kind)) return;
+    if(!DB.notifPrefs||typeof DB.notifPrefs!=='object') DB.notifPrefs={};
+    DB.notifPrefs[kind]=on;
+    persist();
+  }
+  // switching something ON needs the browser permission first (not in the shell)
+  if(on && notificationSupported() && !notificationsUsable()){
+    if(Notification.permission==='default') await requestNotifyPermission();
+    else toast('⛔ اجازه‌ی اعلان داده نشده — از تنظیمات سایت/گوشی اجازه بده');
+  }
+  renderNotifSettings();
+  if(kind==='calendar'||kind==='master'){ lpCalRenderSig=''; if(typeof renderCalendar==='function') renderCalendar(); }
+  if(kind!=='pomodoro') toast(on?'🔔 روشن شد':'🔕 خاموش شد');
+}
+async function lpSendTestNotification(){
+  if(!notificationSupported()){ toast('⚠️ اعلان روی این محیط در دسترس نیست'); return; }
+  if(!notificationsUsable()){
+    if(Notification.permission==='default') await requestNotifyPermission();
+    if(!notificationsUsable()){ toast('⛔ اول اجازه‌ی اعلان را بده، بعد آزمایش کن'); renderNotifSettings(); return; }
+  }
+  const ok=await sendNotification('🔔 اعلان آزمایشی Life Planner','اگر این را می‌بینی، اعلان‌ها درست کار می‌کنند ✅',{force:true,tag:'lp-test-'+Date.now(),renotify:false});
+  toast(ok?'✅ اعلان آزمایشی فرستاده شد':'⚠️ ارسال نشد؛ تنظیمات اعلان ویندوز را بررسی کن');
 }
 
 /* ============ v24.21 — NO MORE MESSAGE POPUP ============
@@ -1965,7 +2033,7 @@ function renderQuestBox(){
     generateQuest();
     localStorage.setItem(STORE_KEY, JSON.stringify(DB));
     toast('🎯 یه مأموریت جدید رسید!');
-    sendNotification('🎯 مأموریت جدید رسید!', DB.quest.current ? DB.quest.current.text : '');
+    sendNotification('🎯 مأموریت جدید رسید!', DB.quest.current ? DB.quest.current.text : '',{kind:'quest'});
   }
   const el = document.getElementById('questCard');
   if(!el) return;
@@ -4777,6 +4845,7 @@ async function saveEvent(){
     await ensureNotificationRegistration();
   }
 
+  if(reminder && !notifKindOn('calendar')) toast('⚠️ یادآور رویدادها در «🔔 اعلان‌ها» خاموش است؛ روشنش کن تا زنگ بزند');
   const cat=isRest ? null : (window.__eventCategoryId||null);
   const color=isRest ? null : (window.__eventColorPicked||null);
   const difficulty=isRest ? null : lpGetEventDifficulty();
@@ -4957,6 +5026,7 @@ function reminderBody(ev,lateMin){
 }
 async function checkEventReminders(){
   if(!notificationsUsable()) return; // v24.29: native toasts in the shell, web permission elsewhere
+  if(!notifKindOn('calendar')) return; // v24.30: the user switched calendar reminders off
   const now=new Date();
   for(const ev of DB.events){
     if(!ev.reminder||!lpEventActive(ev))continue;
@@ -6980,6 +7050,7 @@ function lpCalendarSig(){
       lpEventActive(e)?'1':'0',e.reminder?'1':'0',e.chainId||'',
       lpEventIsRest(e)?'1':'0'].join(':')).join('|')
       + '#' + (DB.restColor||'') /* v24.22 — rest blocks repaint on a color change */
+      + '#' + (notifKindOn('calendar')?'n1':'n0') /* v24.30 — the reminder dot follows the switch */
       + '#' + (document.documentElement.getAttribute('data-theme')||'')
       + '#' + window.innerWidth + '#' + document.documentElement.classList.contains('lp-phone')
       + '#' + document.documentElement.style.getPropertyValue('--lp-ui-scale')
@@ -7097,6 +7168,12 @@ function renderCalendar(){
          for the language layer, so the built-in word is translated here. */
       const restLabel=(typeof window.lpTranslate==='function')?window.lpTranslate('استراحت'):'استراحت';
       el.innerHTML=`<span class="ev-title">${esc(isRest?restLabel:e.title)}</span>`;
+      /* v24.30 — a tiny red dot in the corner marks a block whose reminder
+         will really ring. It is absolutely positioned, so it takes no room
+         from the title and never shifts the text. */
+      if(e.reminder && !inactive && !isRest && notifKindOn('calendar')){
+        el.insertAdjacentHTML('beforeend','<span class="ev-rem-dot" aria-hidden="true"></span>');
+      }
       if(isRest){
         el.setAttribute('aria-label',`بلوک استراحت — ${dayNames[d]} ${calClockLabel(s)} تا ${calClockLabel(en)}`);
       }else if(difficulty){
@@ -7692,7 +7769,7 @@ applyCrisisTheme(DB.crisis.active);
 checkCriticalCrisis();
 
 /* ============ APP UPDATE CHECK ============ */
-const LP_APP_VERSION='24.29';
+const LP_APP_VERSION='24.30';
 let lpUpdateShown=false;
 function showLifePlannerUpdate(v){
   if(lpUpdateShown)return;
