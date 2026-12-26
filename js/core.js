@@ -5329,29 +5329,33 @@ function lpBlockSpan(ev, dayIdx, shift){
   const endMs=new Date(y,m-1,d,0,eventEndMinutes(ev)+shift,0,0).getTime();
   return Number.isFinite(startMs)&&Number.isFinite(endMs) ? {startMs,endMs} : null;
 }
+/* v24.32 — above one minute only whole hours and minutes are shown (the
+   minutes round DOWN, so «دو دقیقه» means 2:00–2:59 left, then «یک دقیقه»,
+   then the seconds take over). Only the last minute counts in seconds. */
 function lpFormatRemain(totalSec){
   const en=(typeof window.lpIsEnglish==='function')&&window.lpIsEnglish();
-  const h=Math.floor(totalSec/3600), m=Math.floor((totalSec%3600)/60), s=totalSec%60;
-  const two=n=>String(n).padStart(2,'0');
+  const h=Math.floor(totalSec/3600), m=Math.floor((totalSec%3600)/60);
   if(en){
-    if(totalSec<60) return `${s} s`;
-    return (h?`${h} h ${two(m)} min `:`${m} min `)+`${two(s)} s`;
+    if(totalSec<60) return `${totalSec} s`;
+    if(h&&m) return `${h} h ${m} min`;
+    if(h) return `${h} h`;
+    return `${m} min`;
   }
   const f=n=>toFaDigits(n);
-  if(totalSec<60) return `${f(s)} ثانیه`;
-  return (h?`${f(h)} ساعت و `:'')+`${f(two(m))} دقیقه و ${f(two(s))} ثانیه`;
+  if(totalSec<60) return `${f(totalSec)} ثانیه`;
+  if(h&&m) return `${f(h)} ساعت و ${f(m)} دقیقه`;
+  if(h) return `${f(h)} ساعت`;
+  return `${f(m)} دقیقه`;
 }
 function lpRemainText(span, nowMs){
   const en=(typeof window.lpIsEnglish==='function')&&window.lpIsEnglish();
-  const left=span.endMs-nowMs;
-  if(left<=0) return {text: en?'✅ This block is over':'✅ این بلوک تمام شده است', urgent:false, done:true};
-  const secs=Math.ceil(left/1000); // a 59.2 s left shows 60, the last second shows 1
-  const urgent=secs<60;
+  if(nowMs>=span.endMs) return {text: en?'✅ Finished':'✅ تمام شد', urgent:false, done:true};
   const notStarted=nowMs<span.startMs;
-  const label=en
-    ? (notStarted?'⏳ Ends in (not started yet): ':(urgent?'⏱️ Ends in: ':'⏳ Ends in: '))
-    : (notStarted?'⏳ تا پایان (هنوز شروع نشده): ':(urgent?'⏱️ تا پایان: ':'⏳ تا پایان: '));
-  return {text: label+lpFormatRemain(secs), urgent, done:false};
+  const secs=Math.ceil(((notStarted?span.startMs:span.endMs)-nowMs)/1000); // the last second shows 1, never 0
+  const urgent=secs<60;
+  const body=lpFormatRemain(secs);
+  if(en) return {text:`${notStarted?'⏳':(urgent?'⏱️':'⏳')} ${body} left until the ${notStarted?'start':'end'}`, urgent, done:false};
+  return {text:`${urgent?'⏱️':'⏳'} ${body} مانده تا ${notStarted?'شروع':'پایان'}`, urgent, done:false};
 }
 function lpStopRemainTicker(){
   if(lpRemainTimer){ clearInterval(lpRemainTimer); lpRemainTimer=null; }
@@ -7832,7 +7836,7 @@ applyCrisisTheme(DB.crisis.active);
 checkCriticalCrisis();
 
 /* ============ APP UPDATE CHECK ============ */
-const LP_APP_VERSION='24.31';
+const LP_APP_VERSION='24.32';
 let lpUpdateShown=false;
 function showLifePlannerUpdate(v){
   if(lpUpdateShown)return;

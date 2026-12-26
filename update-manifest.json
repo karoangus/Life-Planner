@@ -1,12 +1,12 @@
 {
-  "version": "24.31",
+  "version": "24.32",
   "publishedAt": "2026-12-26",
   "channel": "github",
   "notes": "نسخه دسکتاپ (ویندوز) و اندروید + سیستم به‌روزرسانی داخل برنامه",
   "windows": {
-    "url": "https://github.com/karoangus/Life-Planner/releases/download/v24.31/LifePlanner-24.31.0-setup.exe"
+    "url": "https://github.com/karoangus/Life-Planner/releases/download/v24.32/LifePlanner-24.32.0-setup.exe"
   },
   "android": {
-    "url": "https://github.com/karoangus/Life-Planner/releases/download/v24.31/LifePlanner-24.31.0.apk"
+    "url": "https://github.com/karoangus/Life-Planner/releases/download/v24.32/LifePlanner-24.32.0.apk"
   }
 }

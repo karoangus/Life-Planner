@@ -2765,17 +2765,27 @@ if (!useFallback) {
         spanOk: !!span && span.endMs - span.startMs === 125 * 60000,
         // 59 min 51 s into a 125-minute block leaves exactly 1 h 05 min 09 s
         hms: lpRemainText(span, span.startMs + (59 * 60 + 51) * 1000).text,
+        twoMin: lpRemainText(span, span.endMs - 120000).text,
+        oneMin: lpRemainText(span, span.endMs - 60000).text,
+        fiftyNine: lpRemainText(span, span.endMs - 59000).text,
+        lastSec: lpRemainText(span, span.endMs - 1).text,
+        beforeStart: lpRemainText(span, span.startMs - 60000).text,
+        beforeStartFar: lpRemainText(span, span.startMs - 65 * 60000 - 9000).text,
         under: lpRemainText(span, span.endMs - 45200).text,
         underUrgent: lpRemainText(span, span.endMs - 45200).urgent,
         ended: lpRemainText(span, span.endMs + 1).done,
-        notStarted: lpRemainText(span, span.startMs - 60000).text,
         tickerUsed: false, tickerText: '', tickerStopped: false
       };
       // the real sheet: tap the block, the countdown appears and ticks; closing the sheet stops it
-      onEventBlockClick(ev.id, today, 0);
+      // a block that CONTAINS the real time now, so the sheet must show a running countdown
+      const nowD = new Date();
+      const nowMinute = nowD.getHours() * 60 + nowD.getMinutes();
+      const live = { id: 'v231-live', title: 'زنده', days: [today], startMin: nowMinute - 30, endMin: nowMinute + 60, reminder: false, active: true };
+      DB.events = [live]; save(); renderCalendar();
+      onEventBlockClick(live.id, today, 0);
       await new Promise(r => setTimeout(r, 1300));
       const el = document.getElementById('eventActionRemain');
-      out.tickerUsed = !!el && el.style.display !== 'none' && /تا پایان/.test(el.textContent);
+      out.tickerUsed = !!el && el.style.display !== 'none' && /مانده تا (پایان|شروع)/.test(el.textContent);
       out.tickerText = el ? el.textContent : '';
       closeModal('eventActionModalBg');
       await new Promise(r => setTimeout(r, 1300));
@@ -2783,11 +2793,15 @@ if (!useFallback) {
       DB.events = []; save(); renderCalendar();
       return out;
     });
-    check('v24.31 the block info counts hours, minutes and seconds exactly (۱ ساعت و ۰۵ دقیقه و ۰۹ ثانیه)',
-      rem.spanOk && rem.hms === '⏳ تا پایان: ۱ ساعت و ۰۵ دقیقه و ۰۹ ثانیه', JSON.stringify(rem));
-    check('v24.31 under one minute only seconds are shown, in red; ended and not-started states read correctly',
-      rem.under === '⏱️ تا پایان: ۴۶ ثانیه' && rem.underUrgent && rem.ended &&
-      rem.notStarted.indexOf('هنوز شروع نشده') >= 0, JSON.stringify(rem));
+    check('v24.32 above one minute only hours and minutes show, counting down to the end (۱ ساعت و ۵ دقیقه مانده تا پایان)',
+      rem.spanOk && rem.hms === '⏳ ۱ ساعت و ۵ دقیقه مانده تا پایان' && rem.twoMin === '⏳ ۲ دقیقه مانده تا پایان' &&
+      rem.oneMin === '⏳ ۱ دقیقه مانده تا پایان', JSON.stringify(rem));
+    check('v24.32 seconds appear only under a minute, in red, down to «۱ ثانیه» and then «تمام شد»',
+      rem.fiftyNine === '⏱️ ۵۹ ثانیه مانده تا پایان' && rem.lastSec === '⏱️ ۱ ثانیه مانده تا پایان' &&
+      rem.under === '⏱️ ۴۶ ثانیه مانده تا پایان' && rem.underUrgent && rem.ended, JSON.stringify(rem));
+    check('v24.32 a block that has not started yet counts down to its START',
+      rem.beforeStart === '⏳ ۱ دقیقه مانده تا شروع' && rem.beforeStartFar === '⏳ ۱ ساعت و ۵ دقیقه مانده تا شروع',
+      JSON.stringify(rem));
     check('v24.31 the open info sheet ticks live and stops ticking once it is closed',
       rem.tickerUsed && rem.tickerStopped, JSON.stringify(rem));
 
