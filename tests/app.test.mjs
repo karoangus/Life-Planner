@@ -2752,6 +2752,94 @@ if (!useFallback) {
     check('v24.30 the notification switches gate every kind, the test button works, the card reflects the state', swOk, JSON.stringify(sw));
   }
 
+  // ============ v24.31: time left in a block's info, right-button drag everywhere ============
+  {
+    // 1) the countdown: exact h/min/s, seconds only under a minute, ended, not started yet
+    const rem = await page.evaluate(async () => {
+      showView('calendar');
+      const today = (new Date().getDay() + 1) % 7;
+      const ev = { id: 'v231-a', title: 'شمارش', days: [today], startMin: 600, endMin: 725, reminder: false, active: true };
+      DB.events = [ev]; save(); renderCalendar();
+      const span = lpBlockSpan(ev, today, 0);
+      const out = {
+        spanOk: !!span && span.endMs - span.startMs === 125 * 60000,
+        // 59 min 51 s into a 125-minute block leaves exactly 1 h 05 min 09 s
+        hms: lpRemainText(span, span.startMs + (59 * 60 + 51) * 1000).text,
+        under: lpRemainText(span, span.endMs - 45200).text,
+        underUrgent: lpRemainText(span, span.endMs - 45200).urgent,
+        ended: lpRemainText(span, span.endMs + 1).done,
+        notStarted: lpRemainText(span, span.startMs - 60000).text,
+        tickerUsed: false, tickerText: '', tickerStopped: false
+      };
+      // the real sheet: tap the block, the countdown appears and ticks; closing the sheet stops it
+      onEventBlockClick(ev.id, today, 0);
+      await new Promise(r => setTimeout(r, 1300));
+      const el = document.getElementById('eventActionRemain');
+      out.tickerUsed = !!el && el.style.display !== 'none' && /تا پایان/.test(el.textContent);
+      out.tickerText = el ? el.textContent : '';
+      closeModal('eventActionModalBg');
+      await new Promise(r => setTimeout(r, 1300));
+      out.tickerStopped = lpRemainTimer === null;
+      DB.events = []; save(); renderCalendar();
+      return out;
+    });
+    check('v24.31 the block info counts hours, minutes and seconds exactly (۱ ساعت و ۰۵ دقیقه و ۰۹ ثانیه)',
+      rem.spanOk && rem.hms === '⏳ تا پایان: ۱ ساعت و ۰۵ دقیقه و ۰۹ ثانیه', JSON.stringify(rem));
+    check('v24.31 under one minute only seconds are shown, in red; ended and not-started states read correctly',
+      rem.under === '⏱️ تا پایان: ۴۶ ثانیه' && rem.underUrgent && rem.ended &&
+      rem.notStarted.indexOf('هنوز شروع نشده') >= 0, JSON.stringify(rem));
+    check('v24.31 the open info sheet ticks live and stops ticking once it is closed',
+      rem.tickerUsed && rem.tickerStopped, JSON.stringify(rem));
+
+    // 2) right-button drag scrolls from anywhere, a button included; text fields keep their own right button
+    const drag = await page.evaluate(async () => {
+      const wrap = document.createElement('div');
+      wrap.id = 'v231-scroller';
+      wrap.style.cssText = 'position:fixed;left:20px;top:120px;width:260px;height:120px;overflow:auto;z-index:99999;background:#222;';
+      wrap.innerHTML = '<div style="height:900px"><button id="v231-btn" type="button" style="display:block;height:40px;width:200px">زیر دکمه</button><input id="v231-input" style="display:block;margin-top:8px;" /><div style="height:800px"></div></div>';
+      document.body.appendChild(wrap);
+      const fire = (el, type, x, y, buttons, button) => el.dispatchEvent(new PointerEvent(type,
+        { bubbles: true, cancelable: true, pointerType: 'mouse', button, buttons, clientX: x, clientY: y }));
+      const btn = document.getElementById('v231-btn');
+      const input = document.getElementById('v231-input');
+      const res = {};
+      // right button on the BUTTON: moving the pointer up by 60px scrolls the box down by 60px
+      wrap.scrollTop = 0;
+      fire(btn, 'pointerdown', 100, 300, 2, 2);
+      fire(btn, 'pointermove', 100, 270, 2, 2);
+      fire(btn, 'pointermove', 100, 240, 2, 2);
+      fire(btn, 'pointerup', 100, 240, 0, 2);
+      res.rightOnButton = wrap.scrollTop;
+      // a context menu right after that drag is swallowed
+      res.menuAfterDragPrevented = !btn.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true, button: 2 }));
+      // a plain right click (no movement) keeps its menu
+      await new Promise(r => setTimeout(r, 900));
+      fire(btn, 'pointerdown', 100, 300, 2, 2);
+      fire(btn, 'pointerup', 100, 300, 0, 2);
+      res.plainRightMenuKept = btn.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true, button: 2 }));
+      // right button inside a TEXT field: no scrolling from the app
+      wrap.scrollTop = 0;
+      fire(input, 'pointerdown', 100, 300, 2, 2);
+      fire(input, 'pointermove', 100, 270, 2, 2);
+      fire(input, 'pointerup', 100, 270, 0, 2);
+      res.rightInInput = wrap.scrollTop;
+      // the LEFT button keeps its old rule: a button is not grabbed
+      wrap.scrollTop = 0;
+      fire(btn, 'pointerdown', 100, 300, 1, 0);
+      fire(btn, 'pointermove', 100, 270, 1, 0);
+      fire(btn, 'pointerup', 100, 270, 0, 0);
+      res.leftOnButton = wrap.scrollTop;
+      wrap.remove();
+      return res;
+    });
+    check('v24.31 holding the RIGHT button on a button drags the scroll area under it',
+      drag.rightOnButton === 60, JSON.stringify(drag));
+    check('v24.31 the context menu is held back after a right-drag, but a plain right click keeps it',
+      drag.menuAfterDragPrevented && drag.plainRightMenuKept, JSON.stringify(drag));
+    check('v24.31 text fields keep the right button for themselves, and left clicks on buttons are unchanged',
+      drag.rightInInput === 0 && drag.leftOnButton === 0, JSON.stringify(drag));
+  }
+
   await browser.close();
 } else {
   // FALLBACK: no browser available (restricted sandbox). Verify core logic via file inspection.
@@ -3892,6 +3980,21 @@ if (!useFallback) {
   check('v24.30 the new settings texts have English translations',
     langJsNow.includes('"🔔 Notifications & reminders"') && langJsNow.includes('"🧪 Send a test notification"') &&
     langJsNow.includes('"📅 Calendar event reminders"'));
+
+  // ---------- v24.31: remaining time in the block info + right-button drag scrolling ----------
+  check('v24.31 the block info has a live countdown element and the block passes its shift to the sheet',
+    indexHtml.includes('id="eventActionRemain"') && coreJs.includes('onEventBlockClick(e.id,d,shift)') &&
+    coreJs.includes('lpStartRemainTicker(ev, dayIdx, shift||0)'));
+  check('v24.31 the countdown ends at the real end of the tapped block (night tail included) and never ticks forever',
+    coreJs.includes('eventEndMinutes(ev)+shift') && coreJs.includes('if(!modal || !modal.classList.contains(\'open\'))') &&
+    coreJs.includes('if(r.done) lpStopRemainTicker();'));
+  check('v24.31 the right button pans from anywhere except text fields; the left button rules are unchanged',
+    enhancementsJs.includes("if(e.button===2){") && enhancementsJs.includes('right button: from anywhere') &&
+    enhancementsJs.includes("const textFields='input,textarea,select,[contenteditable]';") &&
+    enhancementsJs.includes('left button: unchanged rules') && enhancementsJs.includes('scrollChainBy(pan.chain, pan.horiz ? -dx : 0, -dy);'));
+  check('v24.31 a right-drag that scrolled swallows its context menu, a plain right click does not',
+    enhancementsJs.includes("(pan && pan.button===2 && pan.active) || Date.now()-rightPanEndedAt<800") &&
+    enhancementsJs.includes("document.addEventListener('auxclick'"));
 
   // The release version has to move consistently in the app, package metadata, docs and cache.
   const coreVer = (coreJs.match(/const LP_APP_VERSION='([^']+)'/) || [])[1];

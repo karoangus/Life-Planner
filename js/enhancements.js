@@ -167,11 +167,46 @@ function awardManualStudyXP(minutes, date){
 
 /* Mouse grab-to-scroll. Touch keeps its native scrolling; controls and calendar
    blocks keep their own gestures. An empty hour is still clickable until the
-   mouse has actually moved far enough to scroll. */
+   mouse has actually moved far enough to scroll.
+
+   v24.31 — RIGHT-button drag scrolls from ANYWHERE in the app (buttons, chips,
+   cards, headers…), not only on empty space: holding the right button and
+   dragging moves the nearest scrollable area under the pointer, and any
+   leftover movement passes on to the next scrollable area outside it. Left
+   clicks keep their old behaviour exactly, so ordinary clicks never change.
+   Text fields keep the right button for their own menu. After a right-drag the
+   context menu is suppressed, so a scroll never ends with a popup. */
 (function enableMousePan(){
   const root=document.documentElement;
   const controls='a,button,input,textarea,select,label,summary,[contenteditable],[draggable="true"],[role="button"],[onclick],.chip-opt,.ev-block,#pomoCircle,#notePopBody,.daily-checklist-details-note';
-  let pan=null, suppressButton=null;
+  const textFields='input,textarea,select,[contenteditable]';
+  let pan=null, suppressButton=null, rightPanEndedAt=0;
+
+  function canScroll(el){
+    const cs=getComputedStyle(el);
+    const oy=/(auto|scroll|overlay)/.test(cs.overflowY), ox=/(auto|scroll|overlay)/.test(cs.overflowX);
+    return (oy && el.scrollHeight>el.clientHeight+1) || (ox && el.scrollWidth>el.clientWidth+1);
+  }
+  // every scrollable ancestor of the press, innermost first, then the page
+  function scrollChain(from){
+    const out=[];
+    for(let el=from; el && el!==document.body && el!==root; el=el.parentElement){
+      if(el.nodeType===1 && canScroll(el)) out.push(el);
+    }
+    out.push(document.scrollingElement||root);
+    return out;
+  }
+  // scroll the innermost area that still has room; what it cannot take goes on outward
+  function scrollChainBy(chain, dx, dy){
+    let rx=dx, ry=dy;
+    for(const el of chain){
+      if(!rx && !ry) break;
+      const x0=el.scrollLeft, y0=el.scrollTop;
+      if(ry) el.scrollTop=y0+ry;
+      if(rx) el.scrollLeft=x0+rx;
+      rx-=el.scrollLeft-x0; ry-=el.scrollTop-y0;
+    }
+  }
 
   function finish(e){
     if(!pan || (e.pointerId!=null && e.pointerId!==pan.id)) return;
@@ -180,6 +215,7 @@ function awardManualStudyXP(minutes, date){
     if(!active) return;
     root.classList.remove('lp-panning');
     if(box.hasPointerCapture(id)) box.releasePointerCapture(id);
+    if(button===2){ rightPanEndedAt=Date.now(); return; }
     if(e.type==='pointerup'){
       // Only swallow this release, not the next click on a calendar slot.
       suppressButton=button;
@@ -191,29 +227,40 @@ function awardManualStudyXP(minutes, date){
     if(pan || e.pointerType!=='mouse' || (e.button!==0 && e.button!==2) ||
        e.defaultPrevented || e.shiftKey || e.ctrlKey || e.metaKey || e.altKey || lpGestureBusy()) return;
     const target=e.target;
-    if(!(target instanceof Element) || (target.closest(controls) && !target.closest('.sheet-nav-item'))) return;
-    if(e.button===2 && window.getSelection()?.isCollapsed===false) return;
+    if(!(target instanceof Element)) return;
+    if(e.button===2){
+      // right button: from anywhere, except inside a text field
+      if(target.closest(textFields)) return;
+      if(window.getSelection()?.isCollapsed===false) return;
+      const chain=scrollChain(target);
+      if(!chain.some(el=>el.scrollHeight>el.clientHeight+1 || el.scrollWidth>el.clientWidth+1)) return;
+      pan={id:e.pointerId,button:2,box:chain[0],chain,x:e.clientX,y:e.clientY,active:false,horiz:true};
+      return;
+    }
+    // left button: unchanged rules
+    if(target.closest(controls) && !target.closest('.sheet-nav-item')) return;
     const panel=target.closest('.sheet-body,.modal');
     if(!panel && !target.closest('.main') && !target.matches('html,body,.app')) return;
     const box=panel || document.scrollingElement;
     if(!box || box.scrollHeight<=box.clientHeight) return;
-    pan={id:e.pointerId,button:e.button,box,x:e.clientX,y:e.clientY,active:false};
+    pan={id:e.pointerId,button:0,box,chain:[box],x:e.clientX,y:e.clientY,active:false,horiz:false};
   });
   document.addEventListener('pointermove', e=>{
     if(!pan || e.pointerId!==pan.id) return;
     if(!(e.buttons & (pan.button===0 ? 1 : 2))) return finish(e);
-    const dy=e.clientY-pan.y;
+    const dx=e.clientX-pan.x, dy=e.clientY-pan.y;
     if(!pan.active){
-      const dx=e.clientX-pan.x;
       if(Math.max(Math.abs(dx),Math.abs(dy))<6) return;
-      if(Math.abs(dx)>Math.abs(dy)) return finish(e); // horizontal text selection
+      if(!pan.horiz && Math.abs(dx)>Math.abs(dy)) return finish(e); // horizontal text selection
       lpCancelCalScroll();
       pan.active=true;
       root.classList.add('lp-panning');
       window.getSelection()?.removeAllRanges();
       if(e.isTrusted) pan.box.setPointerCapture(pan.id);
     }
-    pan.box.scrollTop-=dy;
+    // content follows the pointer: dragging down scrolls up, and so on
+    scrollChainBy(pan.chain, pan.horiz ? -dx : 0, -dy);
+    pan.x=e.clientX;
     pan.y=e.clientY;
   },{passive:true});
   for(const type of ['pointerup','pointercancel','lostpointercapture']) document.addEventListener(type,finish);
@@ -222,9 +269,13 @@ function awardManualStudyXP(minutes, date){
     if(suppressButton===0){ e.preventDefault(); e.stopPropagation(); }
   },true);
   document.addEventListener('contextmenu', e=>{
-    // Some platforms dispatch the menu on press, others after release. Only
-    // reserve right-drag on scrollable surfaces; Shift and controls keep it.
-    if(!e.shiftKey && (pan?.button===2 || suppressButton===2)) e.preventDefault();
+    // Only a right-drag that really scrolled (or one that just ended) loses its
+    // menu; a plain right click keeps it. Shift always keeps the menu.
+    if(e.shiftKey) return;
+    if((pan && pan.button===2 && pan.active) || Date.now()-rightPanEndedAt<800) e.preventDefault();
+  });
+  document.addEventListener('auxclick', e=>{
+    if(e.button===2 && !e.shiftKey && Date.now()-rightPanEndedAt<800) e.preventDefault();
   });
 })();
 
