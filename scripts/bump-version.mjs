@@ -80,16 +80,18 @@ edit('index.html', s => s
   .replace(/\?v=\d+\.\d+/g, `?v=${CORE}`)
   .replace(/<strong id="settingsVersion">\d+\.\d+<\/strong>/, `<strong id="settingsVersion">${CORE}</strong>`));
 
-/* 6. the native-shell update manifest (version + deterministic release URLs) */
+/* 6. the native-shell update manifest (version + deterministic release URLs).
+   The tag segment must be v<CORE> (the tag CI actually creates — see
+   build-releases.yml); v<FULL> 404s because no such tag exists. */
 edit('update-manifest.json', s => {
   const m = JSON.parse(s);
   m.version = CORE;
   m.publishedAt = new Date().toISOString().slice(0, 10);
   if (m.windows && m.windows.url) {
-    m.windows.url = `https://github.com/karoangus/Life-Planner/releases/download/v${FULL}/LifePlanner-${FULL}-setup.exe`;
+    m.windows.url = `https://github.com/karoangus/Life-Planner/releases/download/v${CORE}/LifePlanner-${FULL}-setup.exe`;
   }
   if (m.android && m.android.url) {
-    m.android.url = `https://github.com/karoangus/Life-Planner/releases/download/v${FULL}/LifePlanner-${FULL}.apk`;
+    m.android.url = `https://github.com/karoangus/Life-Planner/releases/download/v${CORE}/LifePlanner-${FULL}.apk`;
   }
   return JSON.stringify(m, null, 2) + '\n';
 });

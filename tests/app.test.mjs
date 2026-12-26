@@ -2619,6 +2619,66 @@ if (!useFallback) {
     check('v24.27 a future event does not ring before its time', future === 0, 'notifs=' + future);
   }
 
+  // ============ v24.29: shell notifications, working update links, scrollbar ============
+  {
+    /* Pretend we are inside the Electron shell: the preload bridge is
+       mocked so sendNotification must take the MAIN-PROCESS native path. */
+    await page.evaluateOnNewDocument(() => {
+      window.__lpNativeNotifs = [];
+      class LPNotification2 {
+        constructor(title, opts) { (window.__lpWebNotifs = window.__lpWebNotifs || []).push(title); }
+        close() {}
+      }
+      LPNotification2.permission = 'granted';
+      LPNotification2.requestPermission = () => Promise.resolve('granted');
+      window.Notification = LPNotification2;
+      window.electronShell = {
+        nativeNotify: (t, b) => { window.__lpNativeNotifs.push([t, b]); return Promise.resolve(true); },
+        getInfo: () => Promise.resolve({ platform: 'windows', installed: '99.99' }),
+        checkUpdate: () => Promise.resolve({ phase: 'up-to-date' }),
+        openExternal: () => Promise.resolve(true),
+        downloadUpdate: () => Promise.resolve({}),
+        installUpdate: () => Promise.resolve(true),
+        onState: () => () => {}
+      };
+    });
+    await page.reload({ waitUntil: 'load' });
+    await new Promise(r => setTimeout(r, 1500));
+
+    const nres = await page.evaluate(async () => {
+      window.__lpNativeNotifs = []; // reset after the app's boot checks
+      await sendNotification('تست اعلان پوسته‌ای', 'درست از لایه‌ی اصلی');
+      await new Promise(r => setTimeout(r, 250));
+      const m = await fetch('update-manifest.json?t=' + Date.now(), { cache: 'no-store' }).then(r => r.json());
+      const fired = (window.__lpNativeNotifs || []).filter(a => a && a[0] === 'تست اعلان پوسته‌ای');
+      return {
+        native: fired.length,
+        bodyOk: fired.length === 1 && fired[0][1] === 'درست از لایه‌ی اصلی',
+        url: (m && m.windows && m.windows.url) || '',
+        ver: (m && m.version) || ''
+      };
+    });
+    check('v24.29 in the shell, notifications go through the main process (real Windows toast)', nres.native === 1 && nres.bodyOk, JSON.stringify(nres));
+    check('v24.29 the manifest download link uses the real release tag (not the 404-ing full version)',
+      !!nres.url && nres.url.indexOf('/releases/download/v' + nres.ver + '/') >= 0 && nres.url.indexOf('v' + nres.ver + '.0/') < 0,
+      JSON.stringify(nres));
+
+    const sb = await page.evaluate(() => {
+      for (const s of document.styleSheets) {
+        if (!/scrollbar\.css/.test(s.href || '')) continue;
+        let width = null;
+        try {
+          for (const r of s.cssRules) {
+            if (r.selectorText === '::-webkit-scrollbar') { width = r.style.width; break; }
+          }
+        } catch (_) { /* opaque sheet */ }
+        return { found: width !== null, width: width || '' };
+      }
+      return { found: false, width: '' };
+    });
+    check('v24.29 the Firefox-style scrollbar stylesheet is loaded and active', sb.found && sb.width === '10px', JSON.stringify(sb));
+  }
+
   await browser.close();
 } else {
   // FALLBACK: no browser available (restricted sandbox). Verify core logic via file inspection.
@@ -3701,6 +3761,39 @@ if (!useFallback) {
   check('v24.27 reminder bodies respect the active language (EN via lpIsEnglish)',
     langJs.includes('window.lpIsEnglish = () => isEnglish()') &&
     coreJs.includes("typeof window.lpIsEnglish==='function'"));
+
+  // ---------- v24.29: shell notifications, working update links, firefox scrollbars ----------
+  const preloadJs = fs.readFileSync(path.join(ROOT, 'electron/preload.js'), 'utf-8');
+  const shellUpdateJs = fs.readFileSync(path.join(ROOT, 'js/shell-update.js'), 'utf-8');
+  const workflowYml = fs.readFileSync(path.join(ROOT, '.github/workflows/build-releases.yml'), 'utf-8');
+  const bumpMjs = fs.readFileSync(path.join(ROOT, 'scripts/bump-version.mjs'), 'utf-8');
+  const scrollbarCss = fs.readFileSync(path.join(ROOT, 'css/scrollbar.css'), 'utf-8');
+  check('v24.29 the shell shows real native toasts from the main process (renderer/SW paths are unreliable packaged)',
+    mainJs.includes("ipcMain.handle('shell:notify'") && preloadJs.includes('nativeNotify') &&
+    coreJs.includes('function notificationsUsable()') && coreJs.includes('window.electronShell.nativeNotify'));
+  check('v24.29 tray-mode timers run at full speed (no background throttling)',
+    mainJs.includes('setBackgroundThrottling(false)'));
+  check('v24.29 a stalled in-app download becomes a visible error instead of a frozen 0%',
+    mainJs.includes("up.auPhase = 'dl-failed'") && mainJs.includes('armDlWatchdog()') &&
+    shellUpdateJs.includes("phase === 'dl-failed'"));
+  check('v24.29 the release ships latest.yml so electron-updater has an update feed',
+    workflowYml.includes('latest.yml'));
+  check('v24.29 the manifest links use the release tag (v<core>) instead of the 404-ing full version (v<core>.0)',
+    bumpMjs.includes('releases/download/v${CORE}/LifePlanner-${FULL}-setup.exe') &&
+    bumpMjs.includes('releases/download/v${CORE}/LifePlanner-${FULL}.apk'));
+  check('v24.29 a Firefox-style scrollbar replaces the default Chromium one (PWA + shell, offline-capable)',
+    scrollbarCss.includes('::-webkit-scrollbar-thumb') && scrollbarCss.includes('html[data-theme="light"]') &&
+    indexHtml.includes('css/scrollbar.css?v=') && swJs.includes('css/scrollbar.css'));
+  check('v24.29 the shipped manifest really points at an existing release tag',
+    (() => {
+      const m = JSON.parse(fs.readFileSync(path.join(ROOT, 'update-manifest.json'), 'utf-8'));
+      const okWin = typeof m.windows.url === 'string' &&
+        m.windows.url.indexOf('/releases/download/v' + m.version + '/') >= 0 &&
+        m.windows.url.endsWith('LifePlanner-' + m.version + '.0-setup.exe');
+      const okAnd = typeof m.android.url === 'string' &&
+        m.android.url.indexOf('/releases/download/v' + m.version + '/') >= 0;
+      return okWin && okAnd;
+    })());
 
   // The release version has to move consistently in the app, package metadata, docs and cache.
   const coreVer = (coreJs.match(/const LP_APP_VERSION='([^']+)'/) || [])[1];

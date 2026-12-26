@@ -13,6 +13,10 @@ contextBridge.exposeInMainWorld('electronShell', {
   /** Open an http(s) URL in the system browser (update downloads etc.). */
   openExternal: (url) => ipcRenderer.invoke('shell:open-external', url),
 
+  /** v24.29: show a REAL native toast from the main process. Returns
+      a Promise<boolean> (true when the toast was handed to the OS). */
+  nativeNotify: (title, body) => ipcRenderer.invoke('shell:notify', title, body),
+
   /** Run the update check (manifest + electron-updater). Resolves with a snapshot. */
   checkUpdate: () => ipcRenderer.invoke('shell:update-check'),
 
