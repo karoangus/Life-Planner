@@ -12,7 +12,7 @@
 </p>
 
 <p align="center">
-  <img src="https://img.shields.io/badge/نسخه-24.32-00e5ff?style=for-the-badge&logoColor=white" alt="Version 24.24" />
+  <img src="https://img.shields.io/badge/نسخه-24.33-00e5ff?style=for-the-badge&logoColor=white" alt="Version 24.24" />
   <img src="https://img.shields.io/badge/نوع_برنامه-PWA_آفلاین-2ee6a6?style=for-the-badge" alt="PWA Offline" />
   <img src="https://img.shields.io/badge/وابستگی-صفر_(Pure_JS)-8b6bff?style=for-the-badge" alt="Zero Dependencies" />
   <img src="https://img.shields.io/badge/حریم_خصوصی-LocalFirst_(100%25)-ff5470?style=for-the-badge" alt="Privacy First" />
@@ -333,6 +333,13 @@ npm test
 ---
 
 ## 🆕 تاریخچه تغییرات نسخه‌های اخیر
+
+### ✨ نسخه 24.33 — فلش بازگشت در بالای همه‌ی پاپ‌آپ‌ها
+
+- **دکمه‌ی انصراف پایین پاپ‌آپ‌ها حذف شد:** دیگر لازم نیست برای بستن پنجره به پایین اسکرول کنی. در بالای هر پاپ‌آپ یک فلش بازگشت (→) است که همان کار انصراف را انجام می‌دهد، و وقتی پاپ‌آپ بلند باشد هم به‌صورت چسبیده بالا می‌ماند.
+- شامل: تسک، کار روزانه، پاداش، Inbox، عادت، هدف، یادداشت، رویداد، عملیات بلوک، دسته‌بندی، بلوک استراحت، عملیات تسک، ساخت باس، انتخاب تقویم شمسی، راهنما، نوار پایین و بقیه‌ی پاپ‌آپ‌ها.
+- پاپ‌آپ‌هایی که از قبل ✕ بالا داشتند (یادداشت شناور، راهنما، محتویات جعبه‌ی راز، کار روزانه) همان ✕ را نگه داشته‌اند.
+- نسخه به `24.33` و کش به `const CACHE_NAME = 'life-planner-cache-v132';` تغییر کرد.
 
 ### ✨ نسخه 24.32 — شمارش معکوس بهتر: «مانده تا شروع» و نمایش ثانیه فقط در یک دقیقه‌ی آخر
 

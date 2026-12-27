@@ -2854,6 +2854,51 @@ if (!useFallback) {
       drag.rightInInput === 0 && drag.leftOnButton === 0, JSON.stringify(drag));
   }
 
+  // ============ v24.33: the back arrow at the top of every popup ============
+  {
+    const back = await page.evaluate(async () => {
+      const out = { opened: [], arrowsOk: [], closedByArrow: [] };
+      const bgs = [...document.querySelectorAll('.modal-bg')];
+      for (const bg of bgs) {
+        const id = bg.id;
+        const hasTopX = !!bg.querySelector('.modal > .guide-head .btn, .modal > .task-action-head .btn, .modal > [style*="space-between"] .btn, .note-pop-x');
+        const arrow = bg.querySelector('.modal-back');
+        if (!arrow && !hasTopX) { out.arrowsOk.push('missing:' + id); continue; }
+        if (arrow) {
+          // the arrow is the first thing at the top of the popup
+          const modal = bg.querySelector('.modal');
+          const first = modal.firstElementChild;
+          if (!first || !first.classList.contains('modal-back-rail')) out.arrowsOk.push('notfirst:' + id);
+        }
+      }
+      // open a few popups and really close them with the arrow
+      for (const id of ['taskModalBg', 'eventModalBg', 'habitModalBg', 'jalaliPickerModalBg', 'catManagerModalBg']) {
+        document.querySelectorAll('.modal-bg.open').forEach(m => m.classList.remove('open'));
+        openModal(id);
+        await new Promise(r => setTimeout(r, 60));
+        const bg = document.getElementById(id);
+        const arrow = bg.querySelector('.modal-back');
+        const modal = bg.querySelector('.modal').getBoundingClientRect();
+        const r = arrow ? arrow.getBoundingClientRect() : null;
+        out.opened.push(id + ':' + (!!r && r.top - modal.top < 60));
+        if (arrow) arrow.click();
+        await new Promise(r2 => setTimeout(r2, 60));
+        out.closedByArrow.push(id + ':' + !bg.classList.contains('open'));
+      }
+      // no bottom cancel footers are left
+      out.footerCancel = [...document.querySelectorAll('.modal-actions button, .modal button')]
+        .filter(b => /^(انصراف|بستن)$/.test((b.textContent || '').trim())).length;
+      return out;
+    });
+    check('v24.33 every popup has its back arrow first at the top (or already has a top ✕)',
+      back.arrowsOk.length === 0, JSON.stringify(back.arrowsOk));
+    check('v24.33 the arrow sits at the top of the popup and really closes it',
+      back.opened.every(x => x.endsWith(':true')) && back.closedByArrow.every(x => x.endsWith(':true')),
+      JSON.stringify(back));
+    check('v24.33 the bottom انصراف/بستن footers are gone',
+      back.footerCancel === 0, JSON.stringify(back));
+  }
+
   await browser.close();
 } else {
   // FALLBACK: no browser available (restricted sandbox). Verify core logic via file inspection.
@@ -4009,6 +4054,14 @@ if (!useFallback) {
   check('v24.31 a right-drag that scrolled swallows its context menu, a plain right click does not',
     enhancementsJs.includes("(pan && pan.button===2 && pan.active) || Date.now()-rightPanEndedAt<800") &&
     enhancementsJs.includes("document.addEventListener('auxclick'"));
+
+  // ---------- v24.33: back arrow at the top of every popup ----------
+  check('v24.33 the back arrow is in the markup of the popups and styled to stay at the top',
+    (indexHtml.match(/class="modal-back-rail"/g) || []).length >= 20 &&
+    indexHtml.includes('onclick="cancelNoteModal()"') && indexHtml.includes('onclick="closeCatManager()"') &&
+    /\.modal-back-rail\{position:sticky; top:0;/.test(appCssNow));
+  check('v24.33 the bottom cancel footers انصراف/بستن are removed from the popups',
+    !indexHtml.includes('>انصراف</button>') && !indexHtml.includes('>بستن</button>'));
 
   // The release version has to move consistently in the app, package metadata, docs and cache.
   const coreVer = (coreJs.match(/const LP_APP_VERSION='([^']+)'/) || [])[1];

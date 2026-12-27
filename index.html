@@ -9,16 +9,16 @@
 <link rel="icon" href="icon-192.png">
 <link rel="apple-touch-icon" href="icon-192.png">
 <link rel="preload" href="fonts/Vazirmatn-Variable.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="css/app.css?v=24.32">
-<link rel="stylesheet" href="css/design-system.css?v=24.32">
-<link rel="stylesheet" href="css/v20.css?v=24.32">
-<link rel="stylesheet" href="css/v213.css?v=24.32">
-<link rel="stylesheet" href="css/v22.css?v=24.32">
-<link rel="stylesheet" href="css/ui-refresh.css?v=24.32">
-<link rel="stylesheet" href="css/offline.css?v=24.32">
-<link rel="stylesheet" href="css/rewards.css?v=24.32">
-<link rel="stylesheet" href="css/workspace.css?v=24.32">
-<link rel="stylesheet" href="css/scrollbar.css?v=24.32">
+<link rel="stylesheet" href="css/app.css?v=24.33">
+<link rel="stylesheet" href="css/design-system.css?v=24.33">
+<link rel="stylesheet" href="css/v20.css?v=24.33">
+<link rel="stylesheet" href="css/v213.css?v=24.33">
+<link rel="stylesheet" href="css/v22.css?v=24.33">
+<link rel="stylesheet" href="css/ui-refresh.css?v=24.33">
+<link rel="stylesheet" href="css/offline.css?v=24.33">
+<link rel="stylesheet" href="css/rewards.css?v=24.33">
+<link rel="stylesheet" href="css/workspace.css?v=24.33">
+<link rel="stylesheet" href="css/scrollbar.css?v=24.33">
 
 <script>
 /* v16.2 — apply the saved Performance Mode before the first paint, so a phone
@@ -1111,7 +1111,7 @@ try{
       </div>
 
       <div class="card settings-card settings-version-card">
-        <div><div class="muted">🏷️ نسخه برنامه</div><strong id="settingsVersion">24.32</strong></div>
+        <div><div class="muted">🏷️ نسخه برنامه</div><strong id="settingsVersion">24.33</strong></div>
         <div class="muted">همه‌جا هماهنگ با نسخه فعلی</div>
       </div>
     </div>
@@ -1122,13 +1122,14 @@ try{
 
 <!-- MODALS -->
 <div class="modal-bg" id="dailyChecklistModalBg"><div class="modal">
+  <div class="modal-back-rail"><button class="modal-back" type="button" onclick="closeModal('dailyChecklistModalBg')" aria-label="بازگشت" title="بازگشت">→</button></div>
   <h2 id="dailyChecklistModalTitle">☑️ کار جدید</h2>
   <div class="field"><label for="dailyChecklistTitle">عنوان کار</label><input id="dailyChecklistTitle" type="text" maxlength="120" autocomplete="off" autocorrect="off" autocapitalize="sentences" spellcheck="false" placeholder="مثلاً: نیم ساعت کتاب بخونم" onkeydown="if(event.key==='Enter')saveDailyChecklistItem()"></div>
   <div class="field"><label>اولویت</label><div class="chip-group" id="dailyChecklistPriority">
     <div class="chip-opt" data-v="low">پایین</div><div class="chip-opt sel" data-v="medium">متوسط</div><div class="chip-opt" data-v="high">بالا</div><div class="chip-opt" data-v="critical">بحرانی</div>
   </div></div>
   <div class="field"><label for="dailyChecklistDescription">توضیحات <span style="color:var(--txt-dim2);font-weight:500;">(اختیاری)</span></label><textarea id="dailyChecklistDescription" maxlength="1600" rows="5" autocomplete="off" autocorrect="off" autocapitalize="sentences" spellcheck="false" placeholder="جزئیات، یادآوری یا قدم‌های انجام این کار"></textarea></div>
-  <div class="modal-actions"><button class="btn ghost" type="button" onclick="closeModal('dailyChecklistModalBg')">انصراف</button><button class="btn" type="button" onclick="saveDailyChecklistItem()">💾 ذخیره</button></div>
+  <div class="modal-actions"><button class="btn" type="button" onclick="saveDailyChecklistItem()">💾 ذخیره</button></div>
 </div></div>
 <div class="modal-bg" id="dailyChecklistDetailsModalBg"><div class="modal">
   <div class="task-action-head daily-checklist-details-head"><h2 id="dailyChecklistDetailsTitle">☑️ کار روزانه</h2><button class="btn ghost sm" type="button" onclick="closeModal('dailyChecklistDetailsModalBg')" aria-label="بستن">✕</button></div>
@@ -1141,6 +1142,7 @@ try{
   </div>
 </div></div>
 <div class="modal-bg" id="rewardModalBg"><div class="modal reward-modal" role="dialog" aria-modal="true" aria-labelledby="rewardModalTitle">
+  <div class="modal-back-rail"><button class="modal-back" type="button" onclick="closeModal('rewardModalBg')" aria-label="بازگشت" title="بازگشت">→</button></div>
   <h2 id="rewardModalTitle">🎁 جایزه جدید</h2>
   <input type="hidden" id="rewardEditId" value="">
   <div class="field"><label for="rewardTitle">اسم جایزه</label><input id="rewardTitle" type="text" maxlength="100" autocomplete="off" autocorrect="off" autocapitalize="sentences" spellcheck="false" placeholder="مثلاً: تفریح آخر هفته"></div>
@@ -1155,9 +1157,10 @@ try{
     <div class="field"><label for="rewardCustomUnit">واحد زمان</label><select id="rewardCustomUnit"><option value="hours">ساعت</option><option value="days">روز</option></select></div>
   </div>
   <p class="reward-modal-hint" id="rewardModalHint">شمارش معکوس از لحظه‌ی تأیید شروع می‌شود.</p>
-  <div class="modal-actions"><button class="btn ghost" type="button" onclick="closeModal('rewardModalBg')">انصراف</button><button class="btn" type="button" onclick="saveReward()">✅ تأیید و شروع</button></div>
+  <div class="modal-actions"><button class="btn" type="button" onclick="saveReward()">✅ تأیید و شروع</button></div>
 </div></div>
 <div class="modal-bg" id="taskModalBg"><div class="modal">
+  <div class="modal-back-rail"><button class="modal-back" type="button" onclick="closeModal('taskModalBg')" aria-label="بازگشت" title="بازگشت">→</button></div>
   <h2>✅ تسک جدید</h2>
   <div class="field"><label>عنوان تسک</label><input type="text" autocomplete="off" autocorrect="off" autocapitalize="sentences" spellcheck="false" id="tTitle" placeholder="مثلاً: مطالعه فصل ۳ ریاضی"></div>
   <div class="row2">
@@ -1200,18 +1203,20 @@ try{
       <button class="btn ghost sm" type="button" onclick="addSubtaskInput()" style="flex-shrink:0;">➕ اضافه</button>
     </div>
   </div>
-  <div class="modal-actions"><button class="btn ghost" onclick="closeModal('taskModalBg')">انصراف</button><button class="btn" onclick="saveTask()">ذخیره</button></div>
+  <div class="modal-actions"><button class="btn" onclick="saveTask()">ذخیره</button></div>
 </div></div>
 
 <!-- v10.1 Inbox Quick Capture -->
 <div class="modal-bg" id="inboxQuickModalBg"><div class="modal">
+  <div class="modal-back-rail"><button class="modal-back" type="button" onclick="closeModal('inboxQuickModalBg')" aria-label="بازگشت" title="بازگشت">→</button></div>
   <h2>📥 تسک سریع — Inbox</h2>
   <p class="muted" style="font-size:12.5px; margin:6px 0 14px;">فقط عنوان رو بنویس، سریع ذخیره می‌شه. بعداً از بخش تسک‌ها کاملش کن و وارد برنامه اصلی کن.</p>
   <div class="field"><label>عنوان تسک</label><input type="text" autocomplete="off" autocorrect="off" autocapitalize="sentences" spellcheck="false" id="inboxTitle" placeholder="مثلاً: ایده ویدیو جدید، خرید کتاب، تماس با..."></div>
-  <div class="modal-actions"><button class="btn ghost" onclick="closeModal('inboxQuickModalBg')">انصراف</button><button class="btn" onclick="saveInboxTask()">➕ افزودن به Inbox</button></div>
+  <div class="modal-actions"><button class="btn" onclick="saveInboxTask()">➕ افزودن به Inbox</button></div>
 </div></div>
 
 <div class="modal-bg" id="habitModalBg"><div class="modal">
+  <div class="modal-back-rail"><button class="modal-back" type="button" onclick="closeModal('habitModalBg')" aria-label="بازگشت" title="بازگشت">→</button></div>
   <h2 id="habitModalTitle">🔥 عادت جدید</h2>
   <div class="field"><label>نام عادت</label><input type="text" autocomplete="off" autocorrect="off" autocapitalize="sentences" spellcheck="false" id="hName" placeholder="مثلاً: مطالعه، ورزش، خواب به‌موقع"></div>
   <div class="field"><label>ایموجی</label>
@@ -1221,10 +1226,11 @@ try{
       <div class="chip-opt" data-v="🎯">🎯</div><div class="chip-opt" data-v="💻">💻</div>
     </div>
   </div>
-  <div class="modal-actions"><button class="btn ghost" onclick="closeModal('habitModalBg')">انصراف</button><button class="btn" onclick="saveHabit()">ذخیره</button></div>
+  <div class="modal-actions"><button class="btn" onclick="saveHabit()">ذخیره</button></div>
 </div></div>
 
 <div class="modal-bg" id="goalModalBg"><div class="modal">
+  <div class="modal-back-rail"><button class="modal-back" type="button" onclick="closeModal('goalModalBg')" aria-label="بازگشت" title="بازگشت">→</button></div>
   <h2 id="goalModalTitle">🎯 هدف جدید</h2>
   <div class="field"><label>عنوان هدف</label><input type="text" autocomplete="off" autocorrect="off" autocapitalize="sentences" spellcheck="false" id="gTitle" placeholder="مثلاً: یادگیری زبان انگلیسی"></div>
   <div class="field"><label>سطح هدف</label>
@@ -1237,17 +1243,18 @@ try{
     </div>
   </div>
   <div class="field"><label>پیشرفت فعلی (٪)</label><input type="number" autocomplete="off" autocorrect="off" autocapitalize="sentences" spellcheck="false" id="gProgress" min="0" max="100" value="0"></div>
-  <div class="modal-actions"><button class="btn ghost" onclick="closeModal('goalModalBg')">انصراف</button><button class="btn" onclick="saveGoal()">ذخیره</button></div>
+  <div class="modal-actions"><button class="btn" onclick="saveGoal()">ذخیره</button></div>
 </div></div>
 
 <div class="modal-bg" id="noteModalBg"><div class="modal">
+  <div class="modal-back-rail"><button class="modal-back" type="button" onclick="cancelNoteModal()" aria-label="بازگشت" title="بازگشت">→</button></div>
   <h2 id="noteModalTitle">📝 یادداشت جدید</h2>
   <div class="field"><label>عنوان</label><input type="text" autocomplete="off" autocorrect="off" autocapitalize="sentences" spellcheck="false" id="nTitle" placeholder="عنوان یادداشت"></div>
   <div class="field"><label>محتوا</label><textarea autocomplete="off" autocorrect="off" autocapitalize="sentences" spellcheck="false" id="nBody" style="min-height:140px;" placeholder="هر چی دوست داری بنویس..." oninput="updateNoteBodyCounter()"></textarea><div class="muted notes-counter" id="nBodyCounter">📄 ۰ کلمه · ۰ کاراکتر</div></div>
   <div class="field"><label>برچسب</label><input type="text" autocomplete="off" autocorrect="off" autocapitalize="sentences" spellcheck="false" id="nTag" placeholder="مثلاً: کار، ایده، درس"></div>
   <div class="field"><label>رنگ یادداشت (اختیاری)</label><div class="chip-group lp-color-row" id="nColorRow"></div></div>
   <label class="check-row" style="margin-top:4px;"><input type="checkbox" id="nPinned"><span>📌 سنجاق کردن یادداشت</span></label>
-  <div class="modal-actions"><button class="btn ghost" onclick="cancelNoteModal()">انصراف</button><button class="btn" onclick="saveNote()">ذخیره</button></div>
+  <div class="modal-actions"><button class="btn" onclick="saveNote()">ذخیره</button></div>
 </div></div>
 
 <!-- v23.5: tapping a note card opens this popup instead of stretching the card.
@@ -1271,6 +1278,7 @@ try{
 </div></div>
 
 <div class="modal-bg" id="eventModalBg"><div class="modal">
+  <div class="modal-back-rail"><button class="modal-back" type="button" onclick="closeModal('eventModalBg')" aria-label="بازگشت" title="بازگشت">→</button></div>
   <h2 id="eventModalTitle">📅 رویداد جدید</h2>
   <div class="lp-scope-hint" id="eEditScopeHint" style="display:none;"></div>
   <!-- v24.22: block type — a normal event, or a plain rest block that carries
@@ -1321,11 +1329,12 @@ try{
     <!-- v24.22: a rest block can only be deleted from its own edit sheet —
          it has no action menu of its own. -->
     <button class="btn ghost" id="eRestDeleteBtn" type="button" style="display:none;" onclick="deleteRestBlockFromModal()">🗑️ حذف بلوک</button>
-    <button class="btn ghost" onclick="closeModal('eventModalBg')">انصراف</button><button class="btn" onclick="saveEvent()">ذخیره</button>
+    <button class="btn" onclick="saveEvent()">ذخیره</button>
   </div>
 </div></div>
 
 <div class="modal-bg" id="eventActionModalBg"><div class="modal">
+  <div class="modal-back-rail"><button class="modal-back" type="button" onclick="closeModal('eventActionModalBg')" aria-label="بازگشت" title="بازگشت">→</button></div>
   <h2 id="eventActionTitle">📅 رویداد</h2>
   <div id="eventActionDetails" style="font-size:12px;color:var(--txt-dim);line-height:1.8;margin:4px 0 2px;text-align:center;"></div>
   <!-- v24.31: live countdown to the end of this exact block -->
@@ -1350,43 +1359,47 @@ try{
     <div class="lp-act-group-lbl">🗑️ حذف</div>
     <button class="btn danger" id="deleteThisDayBtn" style="width:100%; justify-content:center; margin-top:10px;" onclick="deleteEventDay()">🗑️ حذف فقط این روز</button>
     <button class="btn ghost" style="width:100%; justify-content:center; margin-top:10px;" onclick="deleteWholeEvent()">🗑️ حذف کل رویداد (همه‌ی روزها)</button>
-    <button class="btn ghost" style="width:100%; justify-content:center; margin-top:10px;" onclick="closeModal('eventActionModalBg')">انصراف</button>
+    
   </div>
 </div></div>
 
 <div class="modal-bg" id="catManagerModalBg"><div class="modal">
+  <div class="modal-back-rail"><button class="modal-back" type="button" onclick="closeCatManager()" aria-label="بازگشت" title="بازگشت">→</button></div>
   <h2>🏷️ دسته‌بندی‌ها و رنگ‌ها</h2>
   <div id="catManagerList"></div>
   <div class="field"><label id="catFormLabel">دسته‌ی جدید</label><input type="text" autocomplete="off" autocorrect="off" autocapitalize="sentences" spellcheck="false" id="catNameInput" placeholder="مثلاً: درس، کار، ورزش..."></div>
   <div class="field"><label>رنگ پیش‌فرض دسته</label>
     <div class="chip-group lp-color-row" id="catColorRow"></div>
   </div>
-  <div class="modal-actions"><button class="btn ghost" onclick="closeCatManager()">بستن</button><button class="btn" id="catSaveBtn" onclick="saveCategoryFromManager()">➕ افزودن دسته</button></div>
+  <div class="modal-actions"><button class="btn" id="catSaveBtn" onclick="saveCategoryFromManager()">➕ افزودن دسته</button></div>
 </div></div>
 
 <!-- v24.22: the rest block's one shared color. Every rest block in the week
      is painted with it; the blocks themselves carry no name and no color. -->
 <div class="modal-bg" id="restBlockModalBg"><div class="modal">
+  <div class="modal-back-rail"><button class="modal-back" type="button" onclick="closeModal('restBlockModalBg')" aria-label="بازگشت" title="بازگشت">→</button></div>
   <h2>☕ بلوک استراحت</h2>
   <p class="muted" style="font-size:12.5px; line-height:1.9; margin:6px 0 14px;">یک رنگ برای همهٔ بلوک‌های استراحت انتخاب کن. هر بلوک استراحتی که در تقویم بسازی با همین رنگ می‌آید و همیشه رویش «استراحت» نوشته است — فقط زمان و توضیحاتش را عوض می‌کنی.</p>
   <div class="field"><label>رنگ بلوک استراحت</label>
     <div class="chip-group lp-color-row" id="restColorRow"></div>
   </div>
-  <div class="modal-actions"><button class="btn ghost" onclick="closeModal('restBlockModalBg')">بستن</button><button class="btn" onclick="saveRestBlockColor()">ذخیره</button></div>
+  <div class="modal-actions"><button class="btn" onclick="saveRestBlockColor()">ذخیره</button></div>
 </div></div>
 
 <div class="modal-bg" id="taskActionModalBg"><div class="modal">
+  <div class="modal-back-rail"><button class="modal-back" type="button" onclick="closeModal('taskActionModalBg')" aria-label="بازگشت" title="بازگشت">→</button></div>
   <h2 id="taskActionTitle">✅ تسک</h2>
   <div id="taskActionDetails"></div>
   <div class="modal-actions" style="flex-direction:column;">
     <button class="btn" id="taskActionToggleBtn" style="width:100%; justify-content:center;" onclick="toggleTaskFromAction()">✅ انجام شد!</button>
     <button class="btn ghost" style="width:100%; justify-content:center; margin-top:10px;" onclick="startEditTaskFromAction()">✏️ ویرایش</button>
     <button class="btn danger" style="width:100%; justify-content:center; margin-top:10px;" onclick="deleteTaskFromAction()">🗑️ حذف</button>
-    <button class="btn ghost" style="width:100%; justify-content:center; margin-top:10px;" onclick="closeModal('taskActionModalBg')">انصراف</button>
+    
   </div>
 </div></div>
 
 <div class="modal-bg" id="perfectDayModalBg"><div class="modal perfect-day-modal">
+  <div class="modal-back-rail"><button class="modal-back" type="button" onclick="closeModal('perfectDayModalBg')" aria-label="بازگشت" title="بازگشت">→</button></div>
   <div class="pd-emoji">🎉</div>
   <h2 style="text-align:center; font-size:22px;">Perfect Day!</h2>
   <p style="text-align:center; color:var(--txt-dim); font-size:13.5px; margin-top:6px;">امروز همه‌ی مأموریت‌های اصلیت رو کامل کردی.</p>
@@ -1398,6 +1411,7 @@ try{
 </div></div>
 
 <div class="modal-bg" id="mysteryModalBg"><div class="modal mystery-modal">
+  <div class="modal-back-rail"><button class="modal-back" type="button" onclick="closeModal('mysteryModalBg')" aria-label="بازگشت" title="بازگشت">→</button></div>
   <div class="mystery-emoji">🎁</div>
   <h2 style="text-align:center; font-size:19px;">جایزه‌ت اینه!</h2>
   <p id="mysteryResultText" style="text-align:center; font-size:14.5px; font-weight:800; margin-top:12px; color:var(--neon); line-height:1.9;"></p>
@@ -1414,6 +1428,7 @@ try{
 </div></div>
 
 <div class="modal-bg" id="backupReminderModalBg"><div class="modal">
+  <div class="modal-back-rail"><button class="modal-back" type="button" onclick="closeModal('backupReminderModalBg')" aria-label="بازگشت" title="بازگشت">→</button></div>
   <div style="text-align:center; font-size:40px;">💾</div>
   <h2 style="text-align:center; font-size:17px; margin-top:8px;">یادآوری هفتگی پشتیبان</h2>
   <p style="text-align:center; color:var(--txt-dim); font-size:13px; margin-top:8px; line-height:1.9;">
@@ -1427,6 +1442,7 @@ try{
 </div></div>
 
 <div class="modal-bg" id="bossTriggerModalBg"><div class="modal boss-trigger-modal">
+  <div class="modal-back-rail"><button class="modal-back" type="button" onclick="closeModal('bossTriggerModalBg')" aria-label="بازگشت" title="بازگشت">→</button></div>
   <div style="text-align:center; font-size:46px;">⚔️</div>
   <h2 style="text-align:center; font-size:19px; margin-top:6px;">وقت باس فایته!</h2>
   <p style="text-align:center; color:var(--txt-dim); font-size:13px; margin-top:8px; line-height:1.9;">
@@ -1439,6 +1455,7 @@ try{
 </div></div>
 
 <div class="modal-bg" id="bossSetupModalBg"><div class="modal">
+  <div class="modal-back-rail"><button class="modal-back" type="button" onclick="closeModal('bossSetupModalBg')" aria-label="بازگشت" title="بازگشت">→</button></div>
   <h2 id="bossSetupTitle">⚔️ باس این هفته رو بساز</h2>
   <div class="field"><label>اسم باس (مثلاً: مطالعه فصل ۳ ریاضی)</label><input type="text" autocomplete="off" autocorrect="off" autocapitalize="sentences" spellcheck="false" id="bossNameInput" placeholder="اسم هدف بزرگت..."></div>
   <div class="field">
@@ -1456,12 +1473,13 @@ try{
   </div>
   <div class="muted" style="font-size:12px; margin-top:8px; line-height:1.8;">⏰ اگر «بدون لیمیت زمانی» را تیک نزنی، ۱۴ روز فرصت داری تا باس رو شکست بدی؛ وگرنه باس از دست می‌ره و باید یک هفته صبر کنی تا باس جدید بیاد.</div>
   <div class="modal-actions">
-    <button class="btn ghost" onclick="closeModal('bossSetupModalBg')">انصراف</button>
+    
     <button class="btn" onclick="confirmBossSetup()">شروع نبرد!</button>
   </div>
 </div></div>
 
 <div class="modal-bg" id="bossVictoryModalBg"><div class="modal boss-trigger-modal">
+  <div class="modal-back-rail"><button class="modal-back" type="button" onclick="closeModal('bossVictoryModalBg')" aria-label="بازگشت" title="بازگشت">→</button></div>
   <div style="text-align:center; font-size:50px;">🏆</div>
   <h2 style="text-align:center; font-size:19px; margin-top:6px;">باس رو شکست دادی!</h2>
   <p id="bossVictoryText" style="text-align:center; color:var(--neon); font-weight:800; font-size:14px; margin-top:8px;"></p>
@@ -1469,6 +1487,7 @@ try{
 </div></div>
 
 <div class="modal-bg" id="crisisModalBg"><div class="modal crisis-modal">
+  <div class="modal-back-rail"><button class="modal-back" type="button" onclick="closeModal('crisisModalBg')" aria-label="بازگشت" title="بازگشت">→</button></div>
   <div style="text-align:center; font-size:48px;">🚨</div>
   <h2 style="text-align:center; font-size:18px; margin-top:6px; color:#ff6b6b;">وضعیت بحرانیه!</h2>
   <p style="text-align:center; color:var(--txt-dim); font-size:13.5px; margin-top:8px; line-height:1.9;">
@@ -1478,6 +1497,7 @@ try{
 </div></div>
 
 <div class="modal-bg" id="jalaliPickerModalBg"><div class="modal jalali-modal">
+  <div class="modal-back-rail"><button class="modal-back" type="button" onclick="closeModal('jalaliPickerModalBg')" aria-label="بازگشت" title="بازگشت">→</button></div>
   <div class="jalali-picker-header">
     <button class="btn ghost sm" onclick="jalaliNextMonth()">ماه بعد ▶</button>
     <div id="jalaliPickerTitle"></div>
@@ -1489,7 +1509,7 @@ try{
   <div id="jalaliGrid" class="jalali-grid"></div>
   <div class="modal-actions">
     <button class="btn ghost" onclick="clearJalaliDate()">پاک کردن</button>
-    <button class="btn ghost" onclick="closeModal('jalaliPickerModalBg')">بستن</button>
+    
   </div>
 </div></div>
 
@@ -1702,12 +1722,13 @@ try{
 
   <div class="guide-foot">
     <button class="btn" type="button" id="guideCta" onclick="guidePrimaryAction()">📥 اینباکس سریع</button>
-    <button class="btn ghost" type="button" onclick="closeGuide()">بستن</button>
+    
   </div>
 </div></div>
 
 <div class="modal-bg" id="pinnedNavModalBg">
   <div class="modal" style="max-width:430px;">
+  <div class="modal-back-rail"><button class="modal-back" type="button" onclick="closeModal('pinnedNavModalBg')" aria-label="بازگشت" title="بازگشت">→</button></div>
     <h2 style="text-align:center;">📌 نوار دسترسی سریع</h2>
     <p style="text-align:center;color:var(--txt-dim);font-size:12px;line-height:1.8;margin:6px 0 10px;">
       ردیف اصلی را از ۲ تا ۴ دکمه بچین؛ «۲» یعنی دو میان‌بر به‌علاوه‌ی «بیشتر». دکمه‌های اضافی اختیاری‌اند (حداکثر ۵ تا).
@@ -1733,27 +1754,27 @@ try{
 <div class="toast" id="toast"></div>
 
 <!-- Motivational quotes and independent no-repeat decks -->
-<script src="js/motivation.js?v=24.32"></script>
-<script src="js/core.js?v=24.32"></script>
-<script src="js/enhancements.js?v=24.32"></script>
-<script src="js/sw-register.js?v=24.32"></script>
+<script src="js/motivation.js?v=24.33"></script>
+<script src="js/core.js?v=24.33"></script>
+<script src="js/enhancements.js?v=24.33"></script>
+<script src="js/sw-register.js?v=24.33"></script>
 
-<script src="js/pomodoro.js?v=24.32"></script>
+<script src="js/pomodoro.js?v=24.33"></script>
 <!-- v20: v19 script removed -->
-<script src="js/lang.js?v=24.32"></script>
-<script src="js/v16.js?v=24.32"></script>
-<script src="js/v162.js?v=24.32"></script>
-<script src="js/v21.js?v=24.32"></script>
+<script src="js/lang.js?v=24.33"></script>
+<script src="js/v16.js?v=24.33"></script>
+<script src="js/v162.js?v=24.33"></script>
+<script src="js/v21.js?v=24.33"></script>
 <!-- v21.3: section guides + «سه قدم اول» for a brand-new user -->
-<script src="js/v213.js?v=24.32"></script>
+<script src="js/v213.js?v=24.33"></script>
 <!-- v22: Liquid Glass switch + Aurora Prism celebration -->
-<script src="js/v22.js?v=24.32"></script>
+<script src="js/v22.js?v=24.33"></script>
 <!-- v24.8: recurring personal rewards + dashboard countdown -->
-<script src="js/rewards.js?v=24.32"></script>
+<script src="js/rewards.js?v=24.33"></script>
 <!-- v24.7: offline / national-internet persistence + PWA install -->
-<script src="js/offline.js?v=24.32"></script>
+<script src="js/offline.js?v=24.33"></script>
 <!-- v24.24: native-shell updates (Electron/Android); inert in browsers/PWA -->
-<script src="js/shell-update.js?v=24.32"></script>
+<script src="js/shell-update.js?v=24.33"></script>
 
 <script>
 /* v24.28 — boot watchdog: if core.js ever dies before its first render
