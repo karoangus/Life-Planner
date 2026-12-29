@@ -1189,7 +1189,7 @@ if (!useFallback) {
     v213.helpButtons === 11 && v213.slotAnchors === 10 &&
     v213.panels === 'dashboard,tasks,daily-checklist,calendar,habits,goals,rewards,notes,pomodoro,shop,skills,boss,yvy,city,profile,settings' &&
     /* v23.5: the tasks guide explains the new boss tab and the boss guide points at it */
-    v213.rowsPerPanel === '5,5,4,6,4,4,4,4,5,4,4,5,4,4,4,5', JSON.stringify(v213));
+    v213.rowsPerPanel === '6,5,4,7,4,4,5,4,5,4,4,5,4,4,4,7', JSON.stringify(v213));
   check('v21.3 the calendar intro is one quiet line and the guide kept the full gestures',
     v213.introChars < 90 && v213.guideKeepsGestures, JSON.stringify(v213));
   check('v21.3 opening the guide shows exactly one panel with the right action',
@@ -1610,7 +1610,7 @@ if (!useFallback) {
   check('v21.7 ten tabs, four rows each, and only one panel on screen',
     v215.tabs === 'dashboard,tasks,daily-checklist,calendar,habits,goals,rewards,notes,pomodoro,shop,skills,boss,yvy,city,profile,settings' &&
     /* v23.5: the tasks guide gained a row for the new boss tab, the boss guide one more */
-    v215.rowsPerPanel === '5,5,4,6,4,4,4,4,5,4,4,5,4,4,4,5' && v215.visiblePanels === 1, JSON.stringify(v215));
+    v215.rowsPerPanel === '6,5,4,7,4,4,5,4,5,4,4,5,4,4,4,7' && v215.visiblePanels === 1, JSON.stringify(v215));
   check('v21.7 each action lands in the real thing, and the shop one spends nothing',
     v215.pomoCtaStarted && v215.pomoCtaClosedGuide && v215.shopCtaOpenedOdds && v215.shopCtaSpentNothing &&
     v215.oddsListed && v215.skillsCtaWentToShop && v215.skillsCtaClosedGuide, JSON.stringify(v215));
@@ -2073,7 +2073,7 @@ if (!useFallback) {
       window.openGuide(section);
       const panel = document.querySelector('#guideModalBg .guide-panel.sel');
       /* v24.11: settings grew a fifth row for the offline card */
-      const wantRows = section === 'settings' ? 5 : 4;
+      const wantRows = section === 'settings' ? 7 : 4; /* v25: settings has the log and the tray card; keep this in step with the guide */
       const opened = panel.dataset.g === section && panel.querySelectorAll('.guide-row').length === wantRows;
       const retired = !slot.querySelector('.guide-hint');
       document.getElementById('guideCta').click(); await wait();
@@ -2486,7 +2486,7 @@ if (!useFallback) {
       !!document.getElementById('guideSlot-rewards');
     window.openGuide('rewards');
     out.rewardsPanel = document.querySelector('#guideModalBg .guide-panel.sel').dataset.g === 'rewards' &&
-      document.querySelectorAll('#guideModalBg .guide-panel[data-g="rewards"] .guide-row').length === 4;
+      document.querySelectorAll('#guideModalBg .guide-panel[data-g="rewards"] .guide-row').length === 5; /* v25: + the bounty switch */
     out.rewardsCta = document.getElementById('guideCta').textContent;
     document.getElementById('guideCta').click(); await wait();
     out.rewardsOpens = document.getElementById('rewardModalBg').classList.contains('open');
@@ -2495,7 +2495,7 @@ if (!useFallback) {
 
     /* the guides of the other sections name what those sections grew */
     out.dashboardGuide = document.querySelector('#guideModalBg .guide-panel[data-g="dashboard"]').textContent.includes('🎁') &&
-      document.querySelectorAll('#guideModalBg .guide-panel[data-g="dashboard"] .guide-row').length === 5;
+      document.querySelectorAll('#guideModalBg .guide-panel[data-g="dashboard"] .guide-row').length === 6; /* v25: + the prime mood */
     out.calendarGuide = document.querySelector('#guideModalBg .guide-panel[data-g="calendar"]').textContent.includes('سختی بلوک');
     out.pomodoroGuide = document.querySelector('#guideModalBg .guide-panel[data-g="pomodoro"]').textContent.includes('ثبت داده');
     out.settingsGuide = document.querySelector('#guideModalBg .guide-panel[data-g="settings"]').textContent.includes('آفلاین');

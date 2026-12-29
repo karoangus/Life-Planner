@@ -436,10 +436,13 @@ function toast(msg, ms){
     html+=live.outerHTML;
   }
   t.innerHTML=html;
-  const show=!!t.querySelector('.dp-undo-btn');
-  t.classList.toggle('show',show);
+  /* v25 — messages are back. A plain message is a small, click-through note at
+     the top right; a message that offers «برگرداندن» is the bottom pill. */
+  const undo=!!t.querySelector('.dp-undo-btn');
+  t.classList.toggle('lp-toast-bottom',undo);
+  t.classList.add('show');
   clearTimeout(window._tt);
-  if(show && !keep) window._tt=setTimeout(()=>t.classList.remove('show'), ms||5600);
+  window._tt=setTimeout(()=>t.classList.remove('show'), ms||(undo?5600:2800));
   if(!wantsUndo && /⚠️|⛔|❌/.test(text)) lpNudgeFeedback();
 }
 /* The quiet «no»: a short shake on the sheet that is open right now. Nothing
@@ -1442,6 +1445,7 @@ const MOOD_META = {
   calm:{icon:'🧘', label:'آرام'},
   focus:{icon:'🎯', label:'تمرکزی'},
   supportive:{icon:'💪', label:'حمایتی'},
+  prime:{icon:'🌌', label:'پرایم'},
 };
 function ensureMotivationStore(){
   if(window.lpMotivation && typeof window.lpMotivation.ensureStore === 'function'){
@@ -2315,7 +2319,7 @@ function tickPomo(){
   }
   if(document.getElementById('view-pomodoro')?.classList.contains('active') && pomoTab==='focus') renderPomoUI();
 }
-setInterval(tickPomo, 500);
+setInterval(lpKeepAlive(tickPomo), 500);
 
 /* PERF: renderPomoUI runs every 500ms while the pomodoro view is open. The
    buttons, classes, labels and hints are now rebuilt only when the session
@@ -5063,7 +5067,7 @@ function startEventReminderScheduler(){
   reminderKeysPurge();
   try{ checkEventReminders().catch(()=>{}); }catch(_){}
   rescheduleAllEventReminders();
-  setInterval(()=>{ try{ checkEventReminders().catch(()=>{}); }catch(_){} },15000);
+  setInterval(lpKeepAlive(()=>{ try{ checkEventReminders().catch(()=>{}); }catch(_){} }),15000);
   // v24.27: throttled/stopped background timers cannot swallow a reminder —
   // whenever the app comes back to attention, re-check and re-arm at once
   const catchUp=()=>{
@@ -5271,7 +5275,7 @@ function onEventBlockClick(eventId, dayIdx, shift=0){
   const editDayBtn=document.getElementById('editThisDayBtn');
   if(editDayBtn) editDayBtn.style.display = multiDay ? 'flex' : 'none';
   const editWholeBtn=document.getElementById('editWholeEventBtn');
-  if(editWholeBtn) editWholeBtn.textContent = multiDay ? '✏️ ویرایش کل رویداد (همه‌ی روزها)' : '✏️ ویرایش';
+  if(editWholeBtn) editWholeBtn.title = multiDay ? '✏️ ویرایش کل رویداد (همه‌ی روزها)' : '✏️ ویرایش';
   const meta=document.getElementById('eventActionDetails');
   if(meta){
     const s=eventStartMinutes(ev), e=eventEndMinutes(ev), d=Math.max(0,e-s);
@@ -5310,6 +5314,8 @@ function onEventBlockClick(eventId, dayIdx, shift=0){
   if(mates.length&&meta){
     meta.innerHTML+=`<div class="lp-event-trait-summary"><span class="lp-difficulty-dot" style="background:var(--neon)" aria-hidden="true"></span>🔗 متصل به «${esc(mates[0].title)}» — با هم جابه‌جا می‌شوند</div>`;
   }
+  /* v25 — the mind map and the sub-block section of this block */
+  if(typeof window.lpRenderEventSub==='function') window.lpRenderEventSub(ev);
   openModal('eventActionModalBg');
   lpStartRemainTicker(ev, dayIdx, shift||0);
 }
@@ -7836,7 +7842,7 @@ applyCrisisTheme(DB.crisis.active);
 checkCriticalCrisis();
 
 /* ============ APP UPDATE CHECK ============ */
-const LP_APP_VERSION='24.33';
+const LP_APP_VERSION='25.0';
 let lpUpdateShown=false;
 function showLifePlannerUpdate(v){
   if(lpUpdateShown)return;

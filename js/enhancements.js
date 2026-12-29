@@ -316,7 +316,7 @@ document.addEventListener('DOMContentLoaded',()=>{
   if(typeof renderAll==='function') renderAll();
   renderSettings();
   checkLifePlannerUpdate();
-  setInterval(checkLifePlannerUpdate,180000);
+  setInterval(lpKeepAlive(checkLifePlannerUpdate),180000);
   setTimeout(renderSettings,80);
 });
 

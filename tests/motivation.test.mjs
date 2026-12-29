@@ -18,11 +18,15 @@ ctx.window = ctx;
 vm.runInNewContext(fs.readFileSync(path.join(ROOT, 'js/motivation.js'), 'utf8'), ctx);
 
 const api = ctx.lpMotivation;
-const expectedMoods = ['strict', 'energize', 'calm', 'focus', 'supportive'];
+/* v25: «پرایم» is the sixth mood. The five original moods keep their 200-card decks;
+   prime has its own, smaller, heavy deck (still unique, still zero repeats). */
+const expectedMoods = ['strict', 'energize', 'calm', 'focus', 'supportive', 'prime'];
+const fiveMoods = expectedMoods.slice(0, 5);
 assert.deepEqual(Array.from(api.MOODS), expectedMoods);
+assert.ok(api.QUOTES.prime.length >= 60, 'prime needs at least 60 quotes for the boundary guard');
 
 const globalUnique = new Set();
-for (const mood of expectedMoods) {
+for (const mood of fiveMoods) {
   const list = api.QUOTES[mood];
   assert.ok(Array.isArray(list), `${mood} must be an array`);
   assert.equal(list.length, 200, `${mood} must have exactly 200 quotes`);
@@ -33,8 +37,14 @@ for (const mood of expectedMoods) {
     globalUnique.add(q);
   }
 }
-assert.equal(globalUnique.size, 1000, 'all 1000 quotes across all 5 moods must be globally unique');
+assert.equal(globalUnique.size, 1000, 'all 1000 quotes across the five moods must be globally unique');
 ok('5 moods × 200 quotes = 1000 globally unique Persian quotes');
+{
+  const primeSet = new Set(api.QUOTES.prime.map(q => q.trim()));
+  assert.equal(primeSet.size, api.QUOTES.prime.length, 'prime quotes must be unique');
+  for (const q of primeSet) assert.ok(!globalUnique.has(q), 'prime must not repeat a quote from another mood');
+  ok(`prime (پرایم): ${primeSet.size} unique heavy quotes, none shared with other moods`);
+}
 
 const legacySnippets = [
   'هیچ‌کس قرار نیست بیاد زندگیت رو برات بسازه. خودت بلند شو و بسازش. ⚡',
@@ -58,7 +68,7 @@ ok('all legacy dashboard motivational quotes are completely removed');
 
 /* ---------- 2. Shuffled deck guarantees (0 repeats in 200 + 60-card boundary guard) ---------- */
 const store = { mood: 'strict', custom: '' };
-for (const mood of expectedMoods) {
+for (const mood of fiveMoods) {
   const seenCycle1 = new Set();
   const order1 = [];
   let r = api.getQuoteForDay(store, mood, '2026-12-10');
