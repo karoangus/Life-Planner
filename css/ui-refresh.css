@@ -248,6 +248,7 @@ html.lp-perf *,html.lp-perf *::before,html.lp-perf *::after{scroll-behavior:auto
 #view-dashboard #motivationCard[data-mood="calm"]{ --mot-accent: #2ee6a6; }
 #view-dashboard #motivationCard[data-mood="focus"]{ --mot-accent: #5b8cff; }
 #view-dashboard #motivationCard[data-mood="supportive"]{ --mot-accent: #d084ff; }
+#view-dashboard #motivationCard[data-mood="prime"]{ --mot-accent: #9b8cff; }
 #view-dashboard #motivationCard[data-mood="custom"]{ --mot-accent: var(--neon); }
 
 #view-dashboard #motivationCard .motivation-ic{

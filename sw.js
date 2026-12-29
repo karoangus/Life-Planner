@@ -20,8 +20,8 @@
    • a new worker takes over immediately (skipWaiting + claim).
    ============================================================ */
 
-const VERSION = '24.33';
-const CACHE_NAME = 'life-planner-cache-v132';
+const VERSION = '25.0';
+const CACHE_NAME = 'life-planner-cache-v133';
 const OFFLINE_URL = './index.html';
 
 self.addEventListener('message', e => {
@@ -44,11 +44,13 @@ const SHELL = [
   `./css/rewards.css?v=${VERSION}`,
   `./css/workspace.css?v=${VERSION}`,
   `./css/scrollbar.css?v=${VERSION}`,
+  `./css/v25.css?v=${VERSION}`,
   './fonts/Vazirmatn-Variable.woff2',
   `./offline.html`,
   /* v24.28: precached because the boot watchdog links here when the app
      fails to start — it must work offline too. */
   './life-planner-recovery.html',
+  `./js/v25-early.js?v=${VERSION}`,
   `./js/motivation.js?v=${VERSION}`,
   `./js/core.js?v=${VERSION}`,
   `./js/enhancements.js?v=${VERSION}`,
@@ -61,6 +63,7 @@ const SHELL = [
   `./js/v213.js?v=${VERSION}`,
   `./js/v22.js?v=${VERSION}`,
   `./js/rewards.js?v=${VERSION}`,
+  `./js/v25.js?v=${VERSION}`,
   `./js/offline.js?v=${VERSION}`,
   `./js/shell-update.js?v=${VERSION}`,
   './audio/city_day.ogg',

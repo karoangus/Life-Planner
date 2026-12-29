@@ -40,7 +40,9 @@
       nextAt:Number(raw.nextAt)>0 ? Number(raw.nextAt) : now,
       lastClaimedAt:Number(raw.lastClaimedAt)>0 ? Number(raw.lastClaimedAt) : null,
       claims:Math.max(0,Math.floor(Number(raw.claims)||0)),
-      notifiedFor:Number(raw.notifiedFor)>0 ? Number(raw.notifiedFor) : 0
+      notifiedFor:Number(raw.notifiedFor)>0 ? Number(raw.notifiedFor) : 0,
+      /* v25 — set while the bounty switch is off: the moment the countdown froze */
+      pausedAt:Number(raw.pausedAt)>0 ? Number(raw.pausedAt) : null
     };
     if(!Number.isFinite(reward.nextAt)) reward.nextAt = now;
     return reward;
@@ -52,6 +54,33 @@
     return db.rewards;
   }
   function byId(id){ return rewards().find(r=>r.id===id); }
+  /* v25 — the bounty switch. Off means fully off: no countdown, no ready state,
+     no notification, no claim. The clocks freeze at the moment of switching off
+     and continue from the same remaining time when switched back on. */
+  function rewardsOn(){ const db=store(); return !!db && db.rewardsEnabled!==false; }
+  function renderRewardsToggle(){
+    const input=document.getElementById('rewardsToggle');
+    const label=document.getElementById('rewardsToggleText');
+    const on=rewardsOn();
+    if(input) input.checked=on;
+    if(label) label.textContent=on?'🎁 جایزه‌ها روشن است — شمارش در جریان است':'⏸️ جایزه‌ها خاموش است — شمارش متوقف شده';
+  }
+  function setRewardsEnabled(on){
+    const db=store(); if(!db) return;
+    on=!!on;
+    if(on===rewardsOn()){ renderRewardsToggle(); return; }
+    const now=Date.now();
+    rewards().forEach(r=>{
+      if(!on){ r.pausedAt=now; return; }
+      if(r.pausedAt){
+        const delta=Math.max(0,now-r.pausedAt);
+        r.nextAt+=delta; r.cycleStartedAt+=delta; r.pausedAt=null;
+      }
+    });
+    db.rewardsEnabled=on;
+    save(); renderRewards(); renderDashboardRewards();
+    toast(on?'🎁 جایزه‌ها روشن شد؛ شمارش از همان‌جا ادامه دارد':'⏸️ جایزه‌ها خاموش شد؛ شمارش متوقف است');
+  }
   function addCalendarMonth(from){
     const start = new Date(from);
     const target = new Date(from);
@@ -122,6 +151,14 @@
   function renderRewards(){
     const box = document.getElementById('rewardList');
     if(!box) return;
+    renderRewardsToggle();
+    if(!rewardsOn()){
+      const summaryOff=document.getElementById('rewardSummary');
+      if(summaryOff){ summaryOff.style.display='none'; summaryOff.innerHTML=''; }
+      box.innerHTML='<div class="reward-empty lp25-off"><span>⏸️</span><h2>جایزه‌ها خاموشند</h2><p>شمارش متوقف است و هیچ اعلانی نمی‌آید. با کلید بالا دوباره روشنش کن.</p></div>';
+      updateGlow();
+      return;
+    }
     const list = rewards().slice().sort((a,b)=>Number(isDue(b))-Number(isDue(a))||a.nextAt-b.nextAt);
     const summary = document.getElementById('rewardSummary');
     const ready = list.filter(r=>isDue(r)).length;
@@ -136,6 +173,7 @@
   function renderDashboardRewards(){
     const box = document.getElementById('dashboardRewards');
     if(!box) return;
+    if(!rewardsOn()){ box.style.display='none'; box.innerHTML=''; updateGlow(); return; }
     const list = rewards();
     const ready = list.filter(r=>isDue(r)).sort((a,b)=>a.nextAt-b.nextAt);
     if(!list.length){ box.style.display='none'; box.innerHTML=''; updateGlow(); return; }
@@ -149,7 +187,7 @@
     updateGlow();
   }
   function updateGlow(){
-    const due = rewards().some(r=>isDue(r));
+    const due = rewardsOn() && rewards().some(r=>isDue(r));
     document.documentElement.classList.toggle('lp-reward-due',due);
     const glow = document.getElementById('rewardReadyGlow');
     if(glow) glow.setAttribute('data-active',due?'true':'false');
@@ -194,7 +232,8 @@
       frequency:FREQUENCIES.includes(frequency)?frequency:'weekly',
       customValue:Number.isInteger(customValue)?customValue:3, customUnit,
       createdAt:old?old.createdAt:now, cycleStartedAt:now, nextAt:now,
-      lastClaimedAt:old?old.lastClaimedAt:null, claims:old?old.claims:0, notifiedFor:0
+      lastClaimedAt:old?old.lastClaimedAt:null, claims:old?old.claims:0, notifiedFor:0,
+      pausedAt:rewardsOn()?null:now
     };
     reward.nextAt = nextRewardAt(reward,now);
     if(old) DB.rewards[DB.rewards.findIndex(r=>r.id===old.id)] = reward;
@@ -206,6 +245,7 @@
   function claimReward(id){
     const reward = byId(id);
     if(!reward) return;
+    if(!rewardsOn()){ toast('⏸️ جایزه‌ها خاموش است؛ اول روشنش کن'); return; }
     if(!isDue(reward)){ toast('⏳ هنوز زمان این جایزه نرسیده'); return; }
     const now = Date.now();
     reward.lastClaimedAt = now;
@@ -239,6 +279,7 @@
     if(ticking) return;
     ticking = true;
     try{
+      if(!rewardsOn()){ updateGlow(); return; }
       updateClocks();
       const list = rewards();
       const ready = list.filter(r=>isDue(r));
@@ -259,6 +300,7 @@
   window.openRewardModal = openRewardModal;
   window.syncRewardCustomField = syncRewardCustomField;
   window.saveReward = saveReward;
+  window.setRewardsEnabled = setRewardsEnabled;
   window.claimReward = claimReward;
   window.deleteReward = deleteReward;
   window.renderRewards = renderRewards;
@@ -271,7 +313,7 @@
     const title = document.getElementById('rewardTitle');
     if(title) title.addEventListener('keydown',e=>{ if(e.key==='Enter'){ e.preventDefault(); saveReward(); } });
     renderRewards(); renderDashboardRewards(); tick();
-    setInterval(tick,1000);
+    setInterval(lpKeepAlive(tick),1000);
     document.addEventListener('visibilitychange',()=>{ if(!document.hidden) tick(); });
   }
   if(document.readyState==='loading') document.addEventListener('DOMContentLoaded',boot);

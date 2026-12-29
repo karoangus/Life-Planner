@@ -1,11 +1,11 @@
 {
   "name": "life-planner",
-  "version": "24.33.0",
+  "version": "25.0.0",
   "private": true,
   "description": "برنامه‌ریز هوشمند زندگی — Smart Life Planner (PWA)",
   "main": "electron/main.js",
   "scripts": {
-    "test": "node tests/app.test.mjs && node tests/rewards.test.mjs && node tests/motivation.test.mjs && node tests/quest-catalog.test.mjs && node tests/calendar-bites.test.mjs && node tests/calendar-inactive.test.mjs && node tests/calendar-rest.test.mjs && node tests/calendar-copy.test.mjs && node tests/calendar-chain.test.mjs && node tests/calendar-category.test.mjs && node tests/workspace.test.mjs",
+    "test": "node tests/app.test.mjs && node tests/v25.test.mjs && node tests/rewards.test.mjs && node tests/motivation.test.mjs && node tests/quest-catalog.test.mjs && node tests/calendar-bites.test.mjs && node tests/calendar-inactive.test.mjs && node tests/calendar-rest.test.mjs && node tests/calendar-copy.test.mjs && node tests/calendar-chain.test.mjs && node tests/calendar-category.test.mjs && node tests/workspace.test.mjs",
     "test:calendar": "node tests/calendar-bites.test.mjs && node tests/calendar-inactive.test.mjs && node tests/calendar-rest.test.mjs && node tests/calendar-copy.test.mjs && node tests/calendar-chain.test.mjs && node tests/calendar-category.test.mjs",
     "stage:web": "node scripts/stage-web.mjs",
     "cap:sync": "cap sync android",

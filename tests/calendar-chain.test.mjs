@@ -106,7 +106,7 @@ try{
   assert.ok(merged.msgHidden,'the words never cover the page');
   ok('merge links the pair, stitches them, highlights both and shows only a small undo pill');
 
-  /* ---------- 3. plain messages never pop up again ---------- */
+  /* ---------- 3. plain messages show again, small and top right (v25 point 3) ---------- */
   const quiet=await page.evaluate(()=>{
     lpEventUndoRecord=null;
     const t=document.getElementById('toast');
@@ -114,7 +114,8 @@ try{
     toast('یک پیام معمولی دیگر');
     return {shown:t.classList.contains('show'), text:t.textContent};
   });
-  assert.equal(quiet.shown,false,'a plain message never raises the strip');
+  assert.equal(quiet.shown,true,'v25: a plain message is shown again at the top right');
+  assert.ok(quiet.text.includes('یک پیام معمولی دیگر'),'the plain message text is there');
   assert.ok(quiet.text.includes('یک پیام معمولی دیگر'),'the text is still recorded for announcements/tests');
   ok('a plain message stays off the page — only the undo pill is ever visible');
 
