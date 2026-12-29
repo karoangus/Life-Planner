@@ -2227,7 +2227,7 @@ if (!useFallback) {
     document.getElementById('notePopPin').click(); await wait();
     out.pinned = DB.notes.find(n => n.id === note.id).pinned === true;
     out.popupSurvivedPin = isOpen();
-    out.pinLabel = document.getElementById('notePopPin').textContent;
+    out.pinLabel = document.getElementById('notePopPin').title;
 
     document.getElementById('notePopEdit').click(); await wait();
     out.editOpensSheet = document.getElementById('noteModalBg').classList.contains('open');

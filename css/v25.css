@@ -87,9 +87,9 @@ html.lp-perf .modal-bg.open .modal{ animation:none; }
 
 /* ---------- 5) icon buttons: small squares, aligned ---------- */
 .lp25-ib{
-  width:30px; height:30px; min-width:30px; border-radius:9px; padding:0;
+  width:34px; height:34px; min-width:34px; border-radius:10px; padding:0;
   border:1px solid var(--line2); background:var(--hover); color:var(--txt);
-  font-size:13px; line-height:1; cursor:pointer;
+  font-size:14px; line-height:1; cursor:pointer;
   display:inline-flex; align-items:center; justify-content:center; flex:0 0 auto;
   transition:transform .16s var(--lp25-ease), background-color .16s ease;
 }
@@ -148,22 +148,7 @@ html.lp-perf .modal-bg.open .modal{ animation:none; }
 .lp25-subs{ margin:8px 0 2px; text-align:start; }
 .lp25-sub-head{ display:flex; justify-content:space-between; align-items:center; font-size:13px; margin-bottom:8px; }
 .lp25-sub-head span{ color:var(--txt-dim); font-size:12px; }
-.lp25-sub-list{ display:flex; flex-direction:column; gap:6px; margin-bottom:10px; }
-.lp25-sub-row{
-  display:grid; grid-template-columns:auto 1fr auto; align-items:center; gap:8px;
-  padding:8px 10px; border-radius:12px; border:1px solid var(--line2); background:var(--hover);
-}
-.lp25-sub-time{ font-size:11px; color:var(--neon); white-space:nowrap; }
-.lp25-sub-name{ font-size:12px; font-weight:700; min-width:0; overflow:hidden; text-overflow:ellipsis; }
-.lp25-sub-name small{ color:var(--txt-dim); font-weight:500; }
-.lp25-sub-tools{ display:flex; gap:5px; }
-.lp25-sub-empty{ font-size:12px; color:var(--txt-dim); line-height:1.8; margin:0 0 10px; }
-.lp25-sub-form{ display:flex; gap:6px; align-items:center; flex-wrap:wrap; }
-.lp25-sub-form input{
-  flex:1 1 120px; min-width:0; padding:8px 10px; border-radius:10px;
-  border:1px solid var(--line2); background:var(--panel); color:var(--txt); font:inherit; font-size:12px;
-}
-.lp25-sub-form input[type="number"]{ flex:0 0 70px; }
+
 
 /* ---------- 8) the 15-minute log ---------- */
 .lp25-log{ display:flex; flex-direction:column; gap:6px; }
@@ -176,3 +161,59 @@ html.lp-perf .modal-bg.open .modal{ animation:none; }
 .lp25-log-undo,.lp25-log-done{ grid-column:1 / -1; justify-self:start; font-size:11px; }
 .lp25-log-done{ color:var(--txt-dim); }
 .lp25-log-empty{ font-size:12px; color:var(--txt-dim); margin:0; }
+
+/* ============================================================
+   v25.1 — every action sits in the top rail; sub-blocks are calendar blocks
+   ============================================================ */
+
+/* ---------- A) the top rail: back arrow first, then the action icons ---------- */
+.modal-back-rail{ justify-content:flex-start; align-items:center; gap:6px; }
+.modal-back-rail .modal-save{ margin-inline-start:auto; }
+.lp26-rail-acts{ display:flex; align-items:center; gap:6px; flex-wrap:wrap; }
+.lp26-rail-ib{
+  width:34px; height:34px; min-width:34px; border-radius:50%; padding:0;
+  border:1px solid var(--line2); background:var(--hover); color:var(--txt);
+  font-size:15px; line-height:1; cursor:pointer; flex:0 0 auto;
+  display:inline-flex; align-items:center; justify-content:center;
+  transition:transform .16s var(--lp25-ease), background-color .16s ease;
+}
+.lp26-rail-ib:hover{ background:rgba(0,229,255,.14); }
+.lp26-rail-ib:active{ transform:scale(.92); }
+.lp26-rail-ib:focus-visible{ outline:2px solid var(--neon); outline-offset:2px; }
+.lp26-rail-danger{ border-color:rgba(255,82,71,.45); background:rgba(255,82,71,.12); }
+.lp26-rail-danger:hover{ background:rgba(255,82,71,.26); }
+.lp26-rail-acts[hidden], .lp26-rail-acts:empty{ display:none; }
+
+/* ---------- B) sub-blocks: the calendar's own block, on a sheet-sized track ---------- */
+.lp26-tl-wrap{ display:flex; gap:8px; align-items:stretch; margin:6px 0 10px; }
+.lp26-tl-scale{ position:relative; flex:0 0 44px; width:44px; }
+.lp26-tl-scale span{
+  position:absolute; inset-inline-start:0; transform:translateY(-50%);
+  font-size:10px; color:var(--txt-dim); direction:ltr; white-space:nowrap; line-height:1;
+}
+.lp26-tl{
+  position:relative; flex:1 1 auto; min-width:0; overflow:hidden;
+  border-radius:14px; border:1px dashed var(--line2); background:var(--hover);
+}
+.lp26-tl-line{ position:absolute; left:0; right:0; height:0; border-top:1px dashed rgba(255,255,255,.12); pointer-events:none; }
+.lp26-sub{ left:4px; right:4px; touch-action:none; cursor:grab; user-select:none; -webkit-user-select:none; }
+.lp26-sub.lp26-sub-sel{ box-shadow:0 0 0 2px var(--neon), 0 4px 16px rgba(0,229,255,.3); }
+.lp26-sub.lp26-sub-drag{ cursor:grabbing; z-index:4; filter:brightness(1.12); }
+.lp26-sub .lp26-sub-tip{ display:none; font-size:10px; font-weight:800; color:var(--txt); direction:ltr; }
+.lp26-sub.lp26-sub-drag .lp26-sub-tip{ display:block; }
+.lp26-sub.lp26-sub-drag .ev-title{ display:none; }
+.lp26-sub-grip{ position:absolute; left:0; right:0; bottom:0; height:12px; cursor:ns-resize; }
+.lp26-sub-grip::after{
+  content:""; position:absolute; left:50%; bottom:4px; width:24px; height:3px; margin-inline-start:-12px;
+  border-radius:3px; background:rgba(255,255,255,.6);
+}
+.lp26-sub:focus-visible{ outline:2px solid var(--neon); outline-offset:2px; }
+.lp26-sub-del{ display:none; }
+.lp26-sub-editing .lp26-sub-del{ display:inline-flex; }
+.lp25-sub-empty{ font-size:12px; color:var(--txt-dim); line-height:1.8; margin:0 0 10px; }
+@media (prefers-reduced-motion: reduce){ .lp26-rail-ib{ transition:none; } }
+/* the undo pill is an icon now: a small round button */
+.toast .dp-undo-btn{
+  width:34px; height:34px; min-width:34px; min-height:34px; padding:0; border-radius:50%;
+  font-size:15px; display:inline-flex; align-items:center; justify-content:center;
+}

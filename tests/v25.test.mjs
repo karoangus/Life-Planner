@@ -3,7 +3,7 @@
  *   toasts top-right + undo pill at the bottom, click-through strip,
  *   tray sleep pauses ordinary timers but not keep-alive ones,
  *   bounty switch freezes and resumes the countdown,
- *   event sub-blocks (add / move / edit / delete) + the mind map,
+ *   event sub-blocks (add / drag / resize / edit / delete) + the mind map,
  *   the 15-minute log, the prime mood, and the top save button.
  * Exits 0 on success, 1 on any failure. Run: node tests/v25.test.mjs
  */
@@ -100,6 +100,23 @@ try {
   check('keep-alive timers (reminders, pomodoro, rewards, updates) still run', sleep.keep > 0, JSON.stringify(sleep));
   check('shown window resumes everything', sleep.cleared, JSON.stringify(sleep));
 
+  /* 2b) tray: frame callbacks are held while hidden, run again when shown; animations stop */
+  const frames = await page.evaluate(async () => {
+    Object.defineProperty(document, 'hidden', { get: () => true, configurable: true });
+    document.dispatchEvent(new Event('visibilitychange'));
+    let ran = 0;
+    requestAnimationFrame(() => { ran++; });
+    await new Promise(r => setTimeout(r, 160));
+    const runningWhileHidden = document.getAnimations().filter(a => a.playState === 'running').length;
+    const heldWhileHidden = ran === 0;
+    Object.defineProperty(document, 'hidden', { get: () => false, configurable: true });
+    document.dispatchEvent(new Event('visibilitychange'));
+    await new Promise(r => requestAnimationFrame(() => r()));
+    return { heldWhileHidden, ranAfterShow: ran === 1, runningWhileHidden };
+  });
+  check('hidden window holds frame callbacks and runs them once shown', frames.heldWhileHidden && frames.ranAfterShow, JSON.stringify(frames));
+  check('hidden window stops every running animation', frames.runningWhileHidden === 0, JSON.stringify(frames));
+
   /* 3) bounty switch: off freezes the countdown, on resumes it from the same point */
   const rewards = await page.evaluate(async () => {
     const now = Date.now();
@@ -118,36 +135,61 @@ try {
   check('bounty off: countdown frozen, notice shown', rewards.offText && rewards.stillFrozen && rewards.pausedSet, JSON.stringify(rewards));
   check('bounty on: countdown resumes from the same remaining time', rewards.shiftOk && rewards.resumed, JSON.stringify(rewards));
 
-  /* 4) event sub-blocks: split, move, edit, delete, mind map and undo */
+  /* 4) event sub-blocks: add, drag, resize, edit, delete, no overlap, mind map and undo */
   const subs = await page.evaluate(async () => {
     DB.events = (DB.events || []).concat([{ id: 'ev25', title: 'بلوک آزمایشی', startMin: 600, endMin: 720, days: [0], reminder: 0 }]);
     save();
     onEventBlockClick('ev25', 0, 0);
     const open = document.getElementById('eventActionModalBg').classList.contains('open');
     const mm = !!document.querySelector('#lpMindMap svg.lp25-mm circle.lp25-mm-dot');
-    document.getElementById('lpSubTitle').value = 'جلسه‌ی یک';
-    document.getElementById('lpSubDur').value = '30';
+    const add = (t, d) => { document.getElementById('lpSubTitle').value = t; document.getElementById('lpSubDur').value = String(d); lpSubSave(); };
+    add('جلسه‌ی یک', 30);
+    add('جلسه‌ی دو', 45);
+    const ev = DB.events.find(e => e.id === 'ev25');
+    const byName = n => ev.subs.find(s => s.title === n);
+    const blockOf = id => document.querySelector('#lpEventSubs [data-sub-id="' + id + '"]');
+    const rows = document.querySelectorAll('#lpEventSubs .lp26-sub').length;
+    const laidOut = (() => { const a = byName('جلسه‌ی یک'), b = byName('جلسه‌ی دو'); return a.off === 0 && b.off === 30; })();
+    const pointer = (el, type, y) => el.dispatchEvent(new PointerEvent(type, { bubbles: true, cancelable: true, clientY: y, button: 0, pointerId: 7 }));
+    const drag = (el, dy) => { pointer(el, 'pointerdown', 300); pointer(el, 'pointermove', 300 + dy); pointer(el, 'pointerup', 300 + dy); };
+    /* drag the second block down 15 minutes (21 px at the sheet scale) */
+    const second = byName('جلسه‌ی دو');
+    drag(blockOf(second.id), 21);
+    const moved = byName('جلسه‌ی دو').off;
+    /* drag the first block's bottom edge 15 minutes longer: 30 -> 45 (the room ends where the next block starts) */
+    const first = byName('جلسه‌ی یک');
+    const grip = blockOf(first.id).querySelector('.lp26-sub-grip');
+    drag(grip, 21);
+    const resized = byName('جلسه‌ی یک').dur;
+    /* a drag that would overlap the block below is clamped, never overlapped */
+    drag(blockOf(first.id), 200);
+    const noOverlap = byName('جلسه‌ی یک').off + byName('جلسه‌ی یک').dur <= byName('جلسه‌ی دو').off;
+    /* click to edit: the form fills with the block; save renames it (a tap right after a drag is ignored by design) */
+    await new Promise(r => setTimeout(r, 450));
+    blockOf(second.id).click();
+    const editing = document.getElementById('lpSubForm').dataset.edit === second.id && document.getElementById('lpSubTitle').value === 'جلسه‌ی دو';
+    document.getElementById('lpSubTitle').value = 'جلسه‌ی دوم';
     lpSubSave();
-    document.getElementById('lpSubTitle').value = 'جلسه‌ی دو';
-    document.getElementById('lpSubDur').value = '45';
-    lpSubSave();
-    const ev = () => DB.events.find(e => e.id === 'ev25');
-    const n = ev().subs.length;
-    const firstId = ev().subs[0].id;
-    lpSubMove(firstId, 15);
-    const moved = ev().subs[0].off;
-    lpSubEdit(firstId);
-    document.getElementById('lpSubTitle').value = 'جلسه‌ی اول';
-    lpSubSave();
-    const renamed = ev().subs[0].title;
-    const rows = document.querySelectorAll('#lpEventSubs .lp25-sub-row').length;
-    lpSubDelete(firstId);
-    const afterDelete = ev().subs.length;
-    return { open, mm, n, moved, renamed, rows, afterDelete };
+    const renamed = (byName('جلسه‌ی دوم') || {}).title === 'جلسه‌ی دوم';
+    /* the keyboard moves a block too */
+    const kbId = byName('جلسه‌ی دوم').id;
+    blockOf(kbId).dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true }));
+    const kbMoved = byName('جلسه‌ی دوم').off;
+    /* delete from the edit form */
+    await new Promise(r => setTimeout(r, 450));
+    blockOf(kbId).click();
+    const delBtnShown = getComputedStyle(document.getElementById('lpSubDelBtn')).display !== 'none';
+    lpSubDelete();
+    const afterDelete = ev.subs.length;
+    return { open, mm, rows, laidOut, moved, resized, noOverlap, editing, renamed, kbMoved, delBtnShown, afterDelete, n: 2 };
   });
-  check('an event opens with its mind map and sub-block section', subs.open && subs.mm, JSON.stringify(subs));
-  check('sub-blocks are added inside the event (2 blocks)', subs.n === 2 && subs.rows === 2, JSON.stringify(subs));
-  check('a sub-block moves 15 minutes, and can be renamed and deleted', subs.moved === 15 && subs.renamed === 'جلسه‌ی اول' && subs.afterDelete === 1, JSON.stringify(subs));
+  check('an event opens with its mind map and the sub-block track', subs.open && subs.mm && subs.rows === 2, JSON.stringify(subs));
+  check('sub-blocks are laid out in the calendar\'s own block shape (2 blocks)', subs.laidOut, JSON.stringify(subs));
+  check('dragging a sub-block changes its hours (snapped to 5 minutes)', subs.moved === 45, JSON.stringify(subs));
+  check('dragging the bottom edge changes the length, and blocks never overlap', subs.resized === 45 && subs.noOverlap, JSON.stringify(subs));
+  check('clicking a sub-block opens its edit form; saving renames it', subs.editing && subs.renamed, JSON.stringify(subs));
+  check('the keyboard moves a sub-block 5 minutes', subs.kbMoved > subs.moved, JSON.stringify(subs));
+  check('delete is available in the edit form and removes the block', subs.delBtnShown && subs.afterDelete === 1, JSON.stringify(subs));
 
   /* 5) the log keeps the last 15 minutes, with an undo where possible */
   const logState = await page.evaluate(async () => {
@@ -167,11 +209,13 @@ try {
   const misc = await page.evaluate(() => ({
     prime: MOTIVATION_QUOTES.prime.length >= 60 && !!document.querySelector('[data-mood="prime"]'),
     save: (() => { const b = document.querySelector('#taskModalBg .modal-save'); return !!b && !!b.closest('.modal-back-rail') && b.getAttribute('onclick') === 'saveTask()'; })(),
-    editBtnIcon: (() => { const b = document.getElementById('deleteThisDayBtn'); return !!b && b.classList.contains('lp25-ib'); })(),
+    editBtnIcon: (() => { const b = document.getElementById('deleteWholeEventBtn'); return !!b && b.classList.contains('lp26-rail-ib') && !!b.closest('.modal-back-rail'); })(),
+    noBottomActions: ['eventActionModalBg', 'taskActionModalBg', 'dailyChecklistDetailsModalBg', 'catManagerModalBg', 'notePopModalBg'].every(id => !document.querySelector('#' + id + ' .modal-actions')),
   }));
   check('prime mood (🌌 پرایم) is offered in the mood picker', misc.prime, JSON.stringify(misc));
+  check('no action sits at the bottom of the event, task, checklist, category or note popups', misc.noBottomActions, JSON.stringify(misc));
   check('popup save is a round icon at the top of the popup', misc.save, JSON.stringify(misc));
-  check('popup edit/delete actions are square icon buttons', misc.editBtnIcon, JSON.stringify(misc));
+  check('popup edit/delete actions are round icons in the top rail', misc.editBtnIcon, JSON.stringify(misc));
 
   check('zero JavaScript errors across the v25 flow', pageErrors.length === 0, pageErrors.slice(0, 3).join(' | '));
 } catch (err) {

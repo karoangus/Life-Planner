@@ -93,7 +93,7 @@ try{
   const deactivated = await page.evaluate(async id=>{
     onEventBlockClick(id,1);
     const btn=document.getElementById('toggleEventActiveBtn');
-    const labelBefore=btn.textContent;
+    const labelBefore=btn.title;
     btn.click();
     await new Promise(resolve=>setTimeout(resolve,60));
     const ev=DB.events.find(e=>e.id===id);
@@ -108,7 +108,7 @@ try{
       opacity:style?parseFloat(style.opacity):1
     };
   },A.id);
-  assert.equal(deactivated.labelBefore,'💤 غیر فعال کردن رویداد');
+  assert.equal(deactivated.labelBefore,'غیر فعال کردن رویداد');
   assert.equal(deactivated.active,false);
   assert.ok(deactivated.modalClosed,'the action modal closes after deactivating');
   assert.ok(deactivated.hasClass,'the deactivated block carries the ev-inactive class');
@@ -221,7 +221,7 @@ try{
     const a=DB.events.find(e=>e.title==='غیرفعال‌کننده');
     onEventBlockClick(a.id,1);
     const btn=document.getElementById('toggleEventActiveBtn');
-    const label=btn.textContent;
+    const label=btn.title;
     btn.click();
     await new Promise(resolve=>setTimeout(resolve,60));
     const toast=document.getElementById('toast').textContent;
@@ -230,7 +230,7 @@ try{
     closeModal('eventActionModalBg');
     return {label,toast,stillInactive,modalStillOpen};
   });
-  assert.equal(activateBlocked.label,'✅ فعال کردن رویداد');
+  assert.equal(activateBlocked.label,'فعال کردن رویداد');
   assert.ok(activateBlocked.toast.includes('تداخل'),`a clash toast is shown (got ${activateBlocked.toast})`);
   assert.ok(activateBlocked.stillInactive,'the event stays deactivated');
   assert.ok(activateBlocked.modalStillOpen,'the menu stays open so the user sees the reason');
@@ -370,8 +370,8 @@ try{
     const r=await fetch('app-version.json?t='+Date.now(),{cache:'no-store'});
     return (await r.json()).version;
   });
-  assert.equal(version,'25.0');
-  ok('the app reports version 25.0');
+  assert.equal(version,'25.1');
+  ok('the app reports version 25.1');
 
   const offlinePage = await browser.newPage();
   const offlineErrors=[];
