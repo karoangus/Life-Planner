@@ -3436,13 +3436,18 @@ function renderJalaliGrid(){
 function selectJalaliDay(d){
   const iso = isoFromJalali(jalaliViewY, jalaliViewM, d);
   jalaliSelectedISO = iso;
-  document.getElementById(jalaliTargetHidden).value = iso;
-  document.getElementById(jalaliTargetDisplay).value = isoToJalaliText(iso);
+  // v25.1 — guard: the picker may be opened without a target field
+  const hid = jalaliTargetHidden ? document.getElementById(jalaliTargetHidden) : null;
+  const disp = jalaliTargetDisplay ? document.getElementById(jalaliTargetDisplay) : null;
+  if(hid) hid.value = iso;
+  if(disp) disp.value = isoToJalaliText(iso);
   closeModal('jalaliPickerModalBg');
 }
 function clearJalaliDate(){
-  document.getElementById(jalaliTargetHidden).value = '';
-  document.getElementById(jalaliTargetDisplay).value = '';
+  const hid = jalaliTargetHidden ? document.getElementById(jalaliTargetHidden) : null;
+  const disp = jalaliTargetDisplay ? document.getElementById(jalaliTargetDisplay) : null;
+  if(hid) hid.value = '';
+  if(disp) disp.value = '';
   closeModal('jalaliPickerModalBg');
 }
 
@@ -3464,7 +3469,9 @@ function openTaskModal(id){
     // v20: note field removed
     window.__taskColorPicked = t.color||null;
     renderTaskColorRow();
-    document.querySelector('#tPriority [data-v="'+t.priority+'"]').classList.add('sel');
+    // v25.1 — an unknown/legacy priority falls back to "medium" instead of crashing the sheet
+    const prOpt = document.querySelector('#tPriority [data-v="'+t.priority+'"]') || document.querySelector('#tPriority [data-v="medium"]');
+    if(prOpt) prOpt.classList.add('sel');
     const statusOpt = document.querySelector('#tStatus [data-v="'+(t.status||'notstarted')+'"]');
     if(statusOpt) statusOpt.classList.add('sel'); else document.querySelector('#tStatus [data-v="notstarted"]')?.classList.add('sel');
     // load extra deadlines
@@ -7858,7 +7865,7 @@ applyCrisisTheme(DB.crisis.active);
 checkCriticalCrisis();
 
 /* ============ APP UPDATE CHECK ============ */
-const LP_APP_VERSION='25.1';
+const LP_APP_VERSION='25.2';
 let lpUpdateShown=false;
 function showLifePlannerUpdate(v){
   if(lpUpdateShown)return;

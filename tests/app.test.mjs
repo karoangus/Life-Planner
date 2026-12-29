@@ -1189,7 +1189,7 @@ if (!useFallback) {
     v213.helpButtons === 11 && v213.slotAnchors === 10 &&
     v213.panels === 'dashboard,tasks,daily-checklist,calendar,habits,goals,rewards,notes,pomodoro,shop,skills,boss,yvy,city,profile,settings' &&
     /* v23.5: the tasks guide explains the new boss tab and the boss guide points at it */
-    v213.rowsPerPanel === '6,5,4,7,4,4,5,4,5,4,4,5,4,4,4,7', JSON.stringify(v213));
+    v213.rowsPerPanel === '6,5,4,8,4,4,5,4,5,4,4,5,4,4,4,7' /* v25.2: the calendar guide gained the popup-buttons row */, JSON.stringify(v213));
   check('v21.3 the calendar intro is one quiet line and the guide kept the full gestures',
     v213.introChars < 90 && v213.guideKeepsGestures, JSON.stringify(v213));
   check('v21.3 opening the guide shows exactly one panel with the right action',
@@ -1610,7 +1610,7 @@ if (!useFallback) {
   check('v21.7 ten tabs, four rows each, and only one panel on screen',
     v215.tabs === 'dashboard,tasks,daily-checklist,calendar,habits,goals,rewards,notes,pomodoro,shop,skills,boss,yvy,city,profile,settings' &&
     /* v23.5: the tasks guide gained a row for the new boss tab, the boss guide one more */
-    v215.rowsPerPanel === '6,5,4,7,4,4,5,4,5,4,4,5,4,4,4,7' && v215.visiblePanels === 1, JSON.stringify(v215));
+    v215.rowsPerPanel === '6,5,4,8,4,4,5,4,5,4,4,5,4,4,4,7' && v215.visiblePanels === 1, JSON.stringify(v215));
   check('v21.7 each action lands in the real thing, and the shop one spends nothing',
     v215.pomoCtaStarted && v215.pomoCtaClosedGuide && v215.shopCtaOpenedOdds && v215.shopCtaSpentNothing &&
     v215.oddsListed && v215.skillsCtaWentToShop && v215.skillsCtaClosedGuide, JSON.stringify(v215));
