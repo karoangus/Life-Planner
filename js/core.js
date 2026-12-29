@@ -3850,11 +3850,15 @@ function renderTaskActionDetails(){
   const toggleBtn = document.getElementById('taskActionToggleBtn');
   if(toggleBtn){
     if(isInbox){
-      toggleBtn.innerHTML = '✏️ ویرایش و تکمیل تسک';
+      toggleBtn.textContent = '✏️';
+      toggleBtn.title = 'ویرایش و تکمیل تسک';
+      toggleBtn.setAttribute('aria-label', 'ویرایش و تکمیل تسک');
       toggleBtn.classList.remove('ghost');
       toggleBtn.onclick = ()=>{ openInboxTaskFromAction(); };
     } else {
-      toggleBtn.innerHTML = t.done ? '↩️ برگردوندن به حالت انجام‌نشده' : '✅ انجام شد!';
+      toggleBtn.textContent = t.done ? '↩️' : '✅';
+      toggleBtn.title = t.done ? 'برگردوندن به حالت انجام‌نشده' : 'انجام شد!';
+      toggleBtn.setAttribute('aria-label', toggleBtn.title);
       toggleBtn.classList.toggle('ghost', t.done);
       toggleBtn.onclick = ()=>{ toggleTaskFromAction(); };
     }
@@ -4496,7 +4500,11 @@ function openNotePop(id){
   wire('notePopDelete', ()=>{ deleteNote(n.id); });
   /* short labels: the popup has five actions on one line of a phone */
   const pinBtn = notePopEl('notePopPin');
-  if(pinBtn) pinBtn.textContent = n.pinned ? '📍 برداشتن' : '📌 سنجاق';
+  if(pinBtn){
+    pinBtn.textContent = n.pinned ? '📍' : '📌';
+    pinBtn.title = n.pinned ? 'برداشتن سنجاق' : 'سنجاق';
+    pinBtn.setAttribute('aria-label', pinBtn.title);
+  }
 
   if(typeof openModal === 'function') openModal('notePopModalBg');
   else document.getElementById('notePopModalBg')?.classList.add('open');
@@ -5289,7 +5297,10 @@ function onEventBlockClick(eventId, dayIdx, shift=0){
   // v24.12: the status toggle follows the event's current state
   const statusBtn=document.getElementById('toggleEventActiveBtn');
   if(statusBtn){
-    statusBtn.textContent = lpEventActive(ev) ? '💤 غیر فعال کردن رویداد' : '✅ فعال کردن رویداد';
+    const actLabel = lpEventActive(ev) ? 'غیر فعال کردن رویداد' : 'فعال کردن رویداد';
+    statusBtn.textContent = lpEventActive(ev) ? '💤' : '✅';
+    statusBtn.title = actLabel;
+    statusBtn.setAttribute('aria-label', actLabel);
     statusBtn.classList.toggle('lp-act-on', !lpEventActive(ev));
   }
   // v16.6: the block's optional description, shown only when one was written
@@ -5724,7 +5735,8 @@ function renderCatManagerList(){
 function updateCatFormLabels(){
   const editing=!!window.__editingCatId;
   const lbl=document.getElementById('catFormLabel'); if(lbl) lbl.textContent=editing?'ویرایش دسته':'دسته‌ی جدید';
-  const btn=document.getElementById('catSaveBtn'); if(btn) btn.textContent=editing?'💾 ذخیره تغییرات':'➕ افزودن دسته';
+  const btn=document.getElementById('catSaveBtn');
+  if(btn){ btn.textContent=editing?'💾':'➕'; btn.title=editing?'ذخیره تغییرات':'افزودن دسته'; btn.setAttribute('aria-label', btn.title); }
 }
 function editCatFromManager(id){
   const c=categoryById(id); if(!c) return;
@@ -6695,7 +6707,7 @@ function lpCaptureEventUndo(ev){
    can shrink instead of pushing the button off-screen. */
 function lpAnnounceEventChange(msg, ms){
   if(!lpEventUndoRecord){ toast(msg, ms); return; }
-  toast(`<span class="dp-undo-msg">${msg}</span><button class="dp-undo-btn" type="button" data-lp-undo="event">↩️ برگرداندن</button>`, ms||5600);
+  toast(`<span class="dp-undo-msg">${msg}</span><button class="dp-undo-btn" type="button" data-lp-undo="event" title="برگرداندن" aria-label="برگرداندن">↩️</button>`, ms||5600);
 }
 function lpUndoEventResize(){
   const rec=lpEventUndoRecord;
@@ -7472,7 +7484,11 @@ function renderDailyChecklistDetails(){
   const actions=document.getElementById('dailyChecklistDetailsActions');
   if(actions) actions.style.display=current.readOnly?'none':'';
   const toggle=document.getElementById('dailyChecklistDetailsToggle');
-  if(toggle) toggle.textContent=item.done?'↩️ برگرداندن به انجام‌نشده':'✅ انجام شد!';
+  if(toggle){
+    toggle.textContent=item.done?'↩️':'✅';
+    toggle.title=item.done?'برگرداندن به انجام‌نشده':'انجام شد';
+    toggle.setAttribute('aria-label', toggle.title);
+  }
 }
 function toggleDailyChecklistFromDetails(){
   const current=window.__dailyChecklistDetail;
@@ -7842,7 +7858,7 @@ applyCrisisTheme(DB.crisis.active);
 checkCriticalCrisis();
 
 /* ============ APP UPDATE CHECK ============ */
-const LP_APP_VERSION='25.0';
+const LP_APP_VERSION='25.1';
 let lpUpdateShown=false;
 function showLifePlannerUpdate(v){
   if(lpUpdateShown)return;

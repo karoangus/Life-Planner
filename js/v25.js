@@ -7,10 +7,10 @@
       stays open.
 
    2) Event sub-blocks (🧩 بلوک‌های فرعی): an event can be split into smaller
-      blocks that live INSIDE the event. The main block keeps its look in the
-      calendar; the sub-blocks are listed in the event's sheet, where they can
-      be moved (▲ ▼ in 15-minute steps), renamed (✏️) or removed (🗑️). Every
-      change offers «برگرداندن».
+      blocks that live INSIDE the event. v25.1: they are drawn as calendar
+      blocks on a track inside the event's sheet — drag one to move it, drag
+      its bottom edge to change its length, tap it to edit, and delete it from
+      the edit form. Every change offers «برگرداندن».
 
    3) Mind map: opening an event shows the block as a small mind map — the
       event in the centre, its sub-blocks around it, and a dashed line that
@@ -155,42 +155,195 @@
       '</svg>';
   }
 
+  /* ---------- v25.1: the sub-block track ----------
+     The sub-blocks are drawn like the calendar's own blocks (same shape, same
+     name in the middle, the parent's colour), on a track that uses the same
+     clock as the event: 1 minute = TL_K px. A block snaps to TL_STEP minutes
+     when it is moved or resized, and it can never overlap its neighbours. */
+  var TL_K = 1.4;
+  var TL_STEP = 5;
+  var TL_MIN_H = 22;
+  var tlDrag = null;
+  var tlSuppressUntil = 0;
+
+  function snap(m) { return Math.round(m / TL_STEP) * TL_STEP; }
+  function currentEv() {
+    var box = document.getElementById('lpEventSubs');
+    return box ? evById(box.dataset.eventId) : null;
+  }
+  /* The room a block may use: from the end of the block before it to the start of the block after it. */
+  function roomFor(ev, id, sp) {
+    var me = (ev.subs || []).find(function (x) { return x && x.id === id; });
+    if (!me) return { s: null };
+    var room = { s: me, off: +me.off || 0, dur: +me.dur || 30, lo: 0, hi: sp.d };
+    subsOf(ev).forEach(function (o) {
+      if (o.id === id) return;
+      if (o.off + o.dur <= room.off) room.lo = Math.max(room.lo, o.off + o.dur);
+      else if (o.off >= room.off + room.dur) room.hi = Math.min(room.hi, o.off);
+    });
+    return room;
+  }
+  function firstFit(ev, dur, sp) {
+    var list = subsOf(ev).sort(function (a, b) { return a.off - b.off; });
+    var at = 0;
+    for (var i = 0; i < list.length; i++) {
+      if (list[i].off - at >= dur) return at;
+      at = Math.max(at, list[i].off + list[i].dur);
+    }
+    return sp.d - at >= dur ? at : null;
+  }
+  function blockStyle(ev, s) {
+    var style = 'top:' + Math.round(s.off * TL_K) + 'px;height:' + Math.max(TL_MIN_H, Math.round(s.dur * TL_K) - 2) + 'px;';
+    var col = typeof eventColor === 'function' ? eventColor(ev) : null;
+    if (col && typeof lpHexToRgba === 'function') {
+      style += 'background:linear-gradient(160deg,' + lpHexToRgba(col, .5) + ',' + lpHexToRgba(col, .26) + ');' +
+        'border-color:' + lpHexToRgba(col, .7) + ';';
+    }
+    return style;
+  }
+  function tlBlock(ev, s, sp, selId) {
+    var a = sp.s + s.off, b = a + s.dur;
+    var h = Math.max(TL_MIN_H, Math.round(s.dur * TL_K) - 2);
+    var lines = Math.max(1, Math.floor((h - 9) / 13));
+    var cls = 'ev-block lp26-sub' + (s.dur < 15 ? ' event-tiny' : (s.dur < 30 ? ' event-short' : '')) + (selId === s.id ? ' lp26-sub-sel' : '');
+    return '<button type="button" class="' + cls + '" data-sub-id="' + esc(s.id) + '" style="' + blockStyle(ev, s) +
+      '--ev-lines:' + (lines > 1 ? lines : 'none') + '" aria-label="' + esc(s.title + ' — ' + hm(a) + ' تا ' + hm(b)) + '">' +
+      '<span class="ev-title">' + esc(s.title) + '</span>' +
+      '<span class="lp26-sub-tip" dir="ltr">' + hm(a) + ' → ' + hm(b) + '</span>' +
+      '<span class="lp26-sub-grip" aria-hidden="true"></span></button>';
+  }
+  function tlScale(sp) {
+    var out = '';
+    for (var m = 0; m <= sp.d; m += 60) out += '<span style="top:' + Math.round(m * TL_K) + 'px">' + hm(sp.s + m) + '</span>';
+    return out;
+  }
+  function tlLines(sp) {
+    var out = '';
+    for (var m = 60; m < sp.d; m += 60) out += '<i class="lp26-tl-line" style="top:' + Math.round(m * TL_K) + 'px"></i>';
+    return out;
+  }
+
   function lpRenderEventSub(ev) {
     var box = document.getElementById('lpEventSubs');
     var map = document.getElementById('lpMindMap');
     if (!ev || !box) return;
+    if (box.dataset.eventId !== ev.id) box.dataset.sel = '';
     var subs = subsOf(ev);
     var sp = spanOf(ev);
     if (map) map.innerHTML = mindMapSvg(ev.title || '', subs);
-    var rows = subs.map(function (s) {
-      var a = sp.s + s.off, b = a + s.dur;
-      return '<div class="lp25-sub-row">' +
-        '<div class="lp25-sub-time" dir="ltr">' + hm(a) + ' → ' + hm(b) + '</div>' +
-        '<div class="lp25-sub-name">' + esc(s.title) + ' <small>' + fa(s.dur) + ' دقیقه</small></div>' +
-        '<div class="lp25-sub-tools">' +
-        '<button class="lp25-ib" type="button" title="بالا (۱۵ دقیقه زودتر)" aria-label="جابه‌جایی به بالا" onclick="lpSubMove(\'' + s.id + '\',-15)">▲</button>' +
-        '<button class="lp25-ib" type="button" title="پایین (۱۵ دقیقه دیرتر)" aria-label="جابه‌جایی به پایین" onclick="lpSubMove(\'' + s.id + '\',15)">▼</button>' +
-        '<button class="lp25-ib" type="button" title="ویرایش" aria-label="ویرایش بلوک فرعی" onclick="lpSubEdit(\'' + s.id + '\')">✏️</button>' +
-        '<button class="lp25-ib lp25-ib-danger" type="button" title="حذف" aria-label="حذف بلوک فرعی" onclick="lpSubDelete(\'' + s.id + '\')">🗑️</button>' +
-        '</div></div>';
-    }).join('');
+    var H = Math.max(96, Math.round(sp.d * TL_K));
+    var selId = box.dataset.sel || '';
+    var editing = selId ? subs.find(function (s) { return s.id === selId; }) : null;
+    if (selId && !editing) box.dataset.sel = '';
     box.dataset.eventId = ev.id;
     box.innerHTML =
       '<div class="lp25-sub-head"><b>🧩 بلوک‌های فرعی</b><span>' + fa(subs.length) + ' بلوک</span></div>' +
-      (subs.length ? '<div class="lp25-sub-list">' + rows + '</div>'
-        : '<p class="lp25-sub-empty">این رویداد هنوز تقسیم نشده. یک بلوک فرعی بساز؛ داخل همین رویداد جابه‌جا و ویرایش می‌شود.</p>') +
-      '<div class="lp25-sub-form" id="lpSubForm" data-edit="">' +
-      '<input id="lpSubTitle" type="text" maxlength="60" placeholder="اسم بلوک فرعی" dir="auto" aria-label="اسم بلوک فرعی">' +
-      '<input id="lpSubDur" type="number" min="5" max="' + Math.max(5, sp.d) + '" step="5" value="30" aria-label="مدت (دقیقه)" dir="ltr">' +
-      '<button class="lp25-ib lp25-ib-save" id="lpSubSaveBtn" type="button" title="ذخیره" aria-label="ذخیره بلوک فرعی" onclick="lpSubSave()">💾</button>' +
-      '<button class="lp25-ib" type="button" title="پاک کردن فرم" aria-label="پاک کردن فرم" onclick="lpSubReset()">✖</button>' +
+      '<div class="lp26-tl-wrap">' +
+        '<div class="lp26-tl-scale" style="height:' + H + 'px">' + tlScale(sp) + '</div>' +
+        '<div class="lp26-tl" id="lpSubTrack" style="height:' + H + 'px">' + tlLines(sp) +
+          subs.map(function (s) { return tlBlock(ev, s, sp, selId); }).join('') + '</div>' +
+      '</div>' +
+      (subs.length ? '' : '<p class="lp25-sub-empty">این رویداد هنوز تقسیم نشده. با ➕ یک بلوک فرعی بساز؛ مثل بلوک تقویم، با کشیدن جابه‌جا و از لبه‌ی پایین تنظیم می‌شود.</p>') +
+      '<div class="lp25-sub-form' + (editing ? ' lp26-sub-editing' : '') + '" id="lpSubForm" data-edit="' + (editing ? esc(editing.id) : '') + '">' +
+        '<input id="lpSubTitle" type="text" maxlength="60" placeholder="اسم بلوک فرعی" dir="auto" aria-label="اسم بلوک فرعی" value="' + esc(editing ? editing.title : '') + '">' +
+        '<input id="lpSubDur" type="number" min="5" max="' + Math.max(5, sp.d) + '" step="5" value="' + (editing ? editing.dur : 30) + '" aria-label="مدت (دقیقه)" dir="ltr">' +
+        '<button class="lp25-ib lp25-ib-save" id="lpSubSaveBtn" type="button" title="ذخیره" aria-label="ذخیره بلوک فرعی" onclick="lpSubSave()">💾</button>' +
+        '<button class="lp25-ib" type="button" title="پاک کردن فرم" aria-label="پاک کردن فرم" onclick="lpSubReset()">✖</button>' +
+        '<button class="lp25-ib lp25-ib-danger lp26-sub-del" id="lpSubDelBtn" type="button" title="حذف بلوک فرعی" aria-label="حذف بلوک فرعی" onclick="lpSubDelete()">🗑️</button>' +
       '</div>';
+    wireTrack(box);
   }
 
+  function wireTrack(box) {
+    if (box.dataset.wired) return;
+    box.dataset.wired = '1';
+    box.addEventListener('pointerdown', tlPointerDown);
+    box.addEventListener('pointermove', tlPointerMove);
+    box.addEventListener('pointerup', tlPointerUp);
+    box.addEventListener('pointercancel', tlPointerCancel);
+    box.addEventListener('click', tlClick);
+    box.addEventListener('keydown', function (e) {
+      var blk = e.target.closest && e.target.closest('.lp26-sub');
+      if (!blk) return;
+      if (e.key === 'ArrowUp' || e.key === 'ArrowDown') {
+        e.preventDefault();
+        lpSubMove(blk.dataset.subId, e.key === 'ArrowUp' ? -TL_STEP : TL_STEP);
+      }
+    });
+  }
+
+  /* The left button only: the right button drags the page (v24.31). */
+  function tlPointerDown(e) {
+    if (e.button !== 0) return;
+    var blk = e.target.closest && e.target.closest('.lp26-sub');
+    if (!blk) return;
+    var ev = currentEv();
+    if (!ev) return;
+    var sp = spanOf(ev);
+    var room = roomFor(ev, blk.dataset.subId, sp);
+    if (!room.s) return;
+    tlDrag = {
+      ev: ev, id: blk.dataset.subId, el: blk, sp: sp, pid: e.pointerId,
+      mode: e.target.closest('.lp26-sub-grip') ? 'resize' : 'move',
+      y0: e.clientY, off0: room.off, dur0: room.dur, lo: room.lo, hi: room.hi,
+      off: room.off, dur: room.dur, moved: false
+    };
+    try { blk.setPointerCapture(e.pointerId); } catch (_) { /* best effort */ }
+  }
+  function tlPointerMove(e) {
+    var d = tlDrag;
+    if (!d || e.pointerId !== d.pid) return;
+    var dy = e.clientY - d.y0;
+    if (!d.moved && Math.abs(dy) < 4) return;
+    d.moved = true;
+    var mins = Math.round(dy / TL_K);
+    if (d.mode === 'move') {
+      d.off = Math.max(d.lo, Math.min(snap(d.off0 + mins), d.hi - d.dur0));
+      d.dur = d.dur0;
+    } else {
+      d.off = d.off0;
+      var room = Math.min(d.hi, d.sp.d) - d.off0;
+      d.dur = room < TL_STEP ? d.dur0 : Math.max(TL_STEP, Math.min(snap(d.dur0 + mins), room));
+    }
+    d.el.style.top = Math.round(d.off * TL_K) + 'px';
+    d.el.style.height = Math.max(TL_MIN_H, Math.round(d.dur * TL_K) - 2) + 'px';
+    d.el.classList.add('lp26-sub-drag');
+    var tip = d.el.querySelector('.lp26-sub-tip');
+    if (tip) tip.textContent = hm(d.sp.s + d.off) + ' → ' + hm(d.sp.s + d.off + d.dur);
+  }
+  function tlPointerUp(e) {
+    var d = tlDrag;
+    if (!d || e.pointerId !== d.pid) return;
+    tlDrag = null;
+    if (!d.moved) return; // a plain tap: the click handler opens the edit form
+    tlSuppressUntil = Date.now() + 400;
+    if (d.off === d.off0 && d.dur === d.dur0) { lpRenderEventSub(d.ev); return; }
+    var msg = d.off !== d.off0 ? '↕️ بلوک فرعی جابه‌جا شد' : '⏱️ مدت بلوک فرعی عوض شد';
+    var before = JSON.parse(JSON.stringify(d.ev.subs || []));
+    var s = (d.ev.subs || []).find(function (x) { return x && x.id === d.id; });
+    if (!s) { lpRenderEventSub(d.ev); return; }
+    s.off = d.off;
+    s.dur = d.dur;
+    document.getElementById('lpEventSubs').dataset.sel = '';
+    commitSubs(d.ev, before, msg);
+  }
+  function tlPointerCancel(e) {
+    var d = tlDrag;
+    if (!d || e.pointerId !== d.pid) return;
+    tlDrag = null;
+    if (d.moved) { tlSuppressUntil = Date.now() + 400; lpRenderEventSub(d.ev); }
+  }
+  function tlClick(e) {
+    if (Date.now() < tlSuppressUntil) return;
+    var blk = e.target.closest && e.target.closest('.lp26-sub');
+    if (blk) lpSubEdit(blk.dataset.subId);
+  }
+
+  /* Every change goes through here: it saves, redraws and offers «برگرداندن». */
   function commitSubs(ev, before, msg) {
     save();
     lpRenderEventSub(ev);
-    lpEventUndoRecord = { at: Date.now(), run: function () {
+    window.lpEventUndoRecord = { at: Date.now(), run: function () {
       var target = evById(ev.id);
       if (!target) return;
       target.subs = before;
@@ -201,72 +354,78 @@
   }
 
   window.lpSubSave = function () {
-    var box = document.getElementById('lpEventSubs');
-    var ev = box && evById(box.dataset.eventId);
+    var ev = currentEv();
     if (!ev) return;
-    var form = document.getElementById('lpSubForm');
-    var title = (document.getElementById('lpSubTitle').value || '').trim().slice(0, 60);
-    if (!title) { toast('⚠️ اسم بلوک فرعی را بنویس'); document.getElementById('lpSubTitle').focus(); return; }
+    var box = document.getElementById('lpEventSubs');
+    var titleEl = document.getElementById('lpSubTitle');
+    var durEl = document.getElementById('lpSubDur');
+    var title = (titleEl.value || '').trim().slice(0, 60);
+    if (!title) { toast('⚠️ اسم بلوک فرعی را بنویس'); titleEl.focus(); return; }
     var sp = spanOf(ev);
-    var dur = Math.floor(+document.getElementById('lpSubDur').value || 0);
-    if (dur < 5) { toast('⚠️ مدت حداقل ۵ دقیقه است'); return; }
+    if (sp.d < TL_STEP) { toast('⚠️ این رویداد برای بلوک فرعی خیلی کوتاه است'); return; }
+    var dur = Math.floor(+durEl.value || 0);
+    if (dur < TL_STEP) { toast('⚠️ مدت حداقل ۵ دقیقه است'); return; }
     if (dur > sp.d) dur = sp.d;
-    var before = JSON.parse(JSON.stringify(Array.isArray(ev.subs) ? ev.subs : []));
-    var editId = form.dataset.edit;
+    var before = JSON.parse(JSON.stringify(ev.subs || []));
+    var editId = box.dataset.sel;
     if (editId) {
-      var target = (ev.subs || []).find(function (s) { return s && s.id === editId; });
-      if (!target) { toast('⚠️ این بلوک دیگر وجود ندارد'); return; }
-      target.title = title; target.dur = dur;
-      target.off = Math.min(Math.max(0, +target.off || 0), Math.max(0, sp.d - dur));
-      commitSubs(ev, before, '✏️ بلوک فرعی ویرایش شد');
+      var room = roomFor(ev, editId, sp);
+      if (!room.s) { toast('⚠️ این بلوک دیگر وجود ندارد'); return; }
+      var fit = Math.min(dur, room.hi - room.off, sp.d - room.off);
+      if (fit < TL_STEP) { toast('⚠️ جای کافی برای این مدت نیست'); return; }
+      room.s.title = title;
+      room.s.dur = fit;
+      box.dataset.sel = '';
+      commitSubs(ev, before, fit < dur ? '✏️ بلوک فرعی ویرایش شد؛ مدت به جای خالی کمتر شد' : '✏️ بلوک فرعی ویرایش شد');
     } else {
-      var subs = subsOf(ev);
-      var end = subs.reduce(function (m, s) { return Math.max(m, s.off + s.dur); }, 0);
-      if (end + dur > sp.d) { toast('⚠️ جای خالی کافی در این رویداد نیست'); return; }
-      ev.subs = (ev.subs || []).concat([{ id: 's' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5), title: title, off: end, dur: dur }]);
+      var at = firstFit(ev, dur, sp);
+      if (at === null) { toast('⚠️ جای خالی کافی در این رویداد نیست'); return; }
+      ev.subs = (ev.subs || []).concat([{ id: 's' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5), title: title, off: at, dur: dur }]);
+      box.dataset.sel = '';
       commitSubs(ev, before, '➕ بلوک فرعی اضافه شد');
     }
   };
 
   window.lpSubMove = function (id, delta) {
-    var box = document.getElementById('lpEventSubs');
-    var ev = box && evById(box.dataset.eventId);
+    var ev = currentEv();
     if (!ev) return;
-    var s = (ev.subs || []).find(function (x) { return x && x.id === id; });
-    if (!s) return;
     var sp = spanOf(ev);
-    var next = Math.min(Math.max(0, (+s.off || 0) + delta), Math.max(0, sp.d - (+s.dur || 30)));
-    if (next === s.off) { toast('⚠️ دیگر جایی برای جابه‌جایی نیست'); return; }
-    var before = JSON.parse(JSON.stringify(ev.subs));
-    s.off = next;
+    var room = roomFor(ev, id, sp);
+    if (!room.s) return;
+    var next = Math.max(room.lo, Math.min(room.off + delta, room.hi - room.dur));
+    if (next === room.off) { toast('⚠️ دیگر جایی برای جابه‌جایی نیست'); return; }
+    var before = JSON.parse(JSON.stringify(ev.subs || []));
+    room.s.off = next;
     commitSubs(ev, before, '↕️ بلوک فرعی جابه‌جا شد');
   };
 
   window.lpSubEdit = function (id) {
-    var ev = evById(document.getElementById('lpEventSubs').dataset.eventId);
+    var ev = currentEv();
     var s = ev && (ev.subs || []).find(function (x) { return x && x.id === id; });
     if (!s) return;
+    document.getElementById('lpEventSubs').dataset.sel = id;
+    lpRenderEventSub(ev);
     var form = document.getElementById('lpSubForm');
-    form.dataset.edit = id;
-    document.getElementById('lpSubTitle').value = s.title || '';
-    document.getElementById('lpSubDur').value = s.dur || 30;
-    var btn = document.getElementById('lpSubSaveBtn');
-    if (btn) btn.setAttribute('title', 'ذخیره‌ی ویرایش');
-    document.getElementById('lpSubTitle').focus();
+    if (form) form.scrollIntoView({ block: 'nearest' });
+    var t = document.getElementById('lpSubTitle');
+    if (t) t.focus();
   };
 
   window.lpSubReset = function () {
-    var form = document.getElementById('lpSubForm');
-    if (form) form.dataset.edit = '';
-    var t = document.getElementById('lpSubTitle'); if (t) t.value = '';
-    var d = document.getElementById('lpSubDur'); if (d) d.value = 30;
+    var ev = currentEv();
+    document.getElementById('lpEventSubs').dataset.sel = '';
+    if (ev) lpRenderEventSub(ev);
   };
 
   window.lpSubDelete = function (id) {
-    var ev = evById(document.getElementById('lpEventSubs').dataset.eventId);
+    var ev = currentEv();
     if (!ev) return;
+    var box = document.getElementById('lpEventSubs');
+    var target = id || box.dataset.sel;
+    if (!target) return;
     var before = JSON.parse(JSON.stringify(ev.subs || []));
-    ev.subs = (ev.subs || []).filter(function (x) { return x && x.id !== id; });
+    ev.subs = (ev.subs || []).filter(function (x) { return x && x.id !== target; });
+    box.dataset.sel = '';
     commitSubs(ev, before, '🗑️ بلوک فرعی حذف شد');
   };
 

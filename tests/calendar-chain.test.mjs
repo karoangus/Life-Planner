@@ -54,7 +54,7 @@ try{
     const btn=id=>document.getElementById(id);
     const open=id=>{ onEventBlockClick(id,2); return {
       merge:btn('mergeBelowBtn').style.display, unlink:btn('unlinkBelowBtn').style.display,
-      label:btn('mergeBelowBtn').textContent.trim(), group:btn('chainActLbl').style.display };
+      label:btn('mergeBelowBtn').title, group:(btn('mergeBelowBtn').style.display!=='none'||btn('unlinkBelowBtn').style.display!=='none')?'block':'none' };
     };
     const upper=open('a'); closeModal('eventActionModalBg');
     const lower=open('b'); closeModal('eventActionModalBg');
