@@ -164,7 +164,7 @@
   var TL_STEP = 5;
   var TL_MIN_H = 22;
   var tlDrag = null;
-  var tlSuppressUntil = 0;
+  var tlSuppressClick = false; // the click that ends a drag is not a tap
 
   function snap(m) { return Math.round(m / TL_STEP) * TL_STEP; }
   function currentEv() {
@@ -252,6 +252,7 @@
         '<button class="lp25-ib lp25-ib-danger lp26-sub-del" id="lpSubDelBtn" type="button" title="حذف بلوک فرعی" aria-label="حذف بلوک فرعی" onclick="lpSubDelete()">🗑️</button>' +
       '</div>';
     wireTrack(box);
+    paintSubNow(ev);
   }
 
   function wireTrack(box) {
@@ -275,6 +276,7 @@
   /* The left button only: the right button drags the page (v24.31). */
   function tlPointerDown(e) {
     if (e.button !== 0) return;
+    tlSuppressClick = false;
     var blk = e.target.closest && e.target.closest('.lp26-sub');
     if (!blk) return;
     var ev = currentEv();
@@ -316,7 +318,7 @@
     if (!d || e.pointerId !== d.pid) return;
     tlDrag = null;
     if (!d.moved) return; // a plain tap: the click handler opens the edit form
-    tlSuppressUntil = Date.now() + 400;
+    tlSuppressClick = true;
     if (d.off === d.off0 && d.dur === d.dur0) { lpRenderEventSub(d.ev); return; }
     var msg = d.off !== d.off0 ? '↕️ بلوک فرعی جابه‌جا شد' : '⏱️ مدت بلوک فرعی عوض شد';
     var before = JSON.parse(JSON.stringify(d.ev.subs || []));
@@ -331,10 +333,10 @@
     var d = tlDrag;
     if (!d || e.pointerId !== d.pid) return;
     tlDrag = null;
-    if (d.moved) { tlSuppressUntil = Date.now() + 400; lpRenderEventSub(d.ev); }
+    if (d.moved) { tlSuppressClick = true; lpRenderEventSub(d.ev); }
   }
   function tlClick(e) {
-    if (Date.now() < tlSuppressUntil) return;
+    if (tlSuppressClick) { tlSuppressClick = false; return; }
     var blk = e.target.closest && e.target.closest('.lp26-sub');
     if (blk) lpSubEdit(blk.dataset.subId);
   }
@@ -428,6 +430,65 @@
     box.dataset.sel = '';
     commitSubs(ev, before, '🗑️ بلوک فرعی حذف شد');
   };
+
+  /* ---------- v25.2: the orange «now» line on the sub-block track ----------
+     The same line the calendar draws (class lp-cal-now-line, same colour) and
+     its time label, placed on the event's own track. It appears only when the
+     event sheet is for TODAY's column and the current time falls inside the
+     event. A sub-block that is running at this moment gets lp26-sub-live. */
+  function subNowClock(ev) {
+    var ctx = window.__eventActionCtx;
+    if (!ctx || ctx.eventId !== ev.id) return null;
+    var now = new Date();
+    var today = (now.getDay() + 1) % 7;               // same column rule as the calendar
+    var nightTail = now.getHours() < CAL_START_HOUR;  // 00:00–06:00 sits in the previous column
+    var activeDay = nightTail ? (today + 6) % 7 : today;
+    if (ctx.dayIdx !== activeDay) return null;
+    var grid = (nightTail ? now.getHours() + 24 : now.getHours()) * 60 + now.getMinutes() + now.getSeconds() / 60;
+    var sp = spanOf(ev);
+    var shifts = [0, CAL_DAY_MIN];                    // own column, or the night-tail copy
+    for (var i = 0; i < shifts.length; i++) {
+      var t = grid - shifts[i];
+      if (t >= sp.s && t <= sp.s + sp.d) return t;
+    }
+    return null;
+  }
+  function paintSubNow(ev) {
+    var track = document.getElementById('lpSubTrack');
+    if (!track || !ev) return;
+    var scale = track.parentElement ? track.parentElement.querySelector('.lp26-tl-scale') : null;
+    track.querySelectorAll('.lp26-tl-now').forEach(function (n) { n.remove(); });
+    if (scale) scale.querySelectorAll('.lp-cal-now-label').forEach(function (n) { n.remove(); });
+    var sp = spanOf(ev);
+    var t = subNowClock(ev);
+    track.querySelectorAll('.lp26-sub').forEach(function (b) {
+      var sub = subsOf(ev).find(function (x) { return x.id === b.dataset.subId; });
+      var live = !!sub && t !== null && t >= sp.s + sub.off && t < sp.s + sub.off + sub.dur;
+      b.classList.toggle('lp26-sub-live', live);
+    });
+    if (t === null) return;
+    var top = Math.round((t - sp.s) * TL_K) + 'px';
+    var line = document.createElement('div');
+    line.className = 'lp-cal-now-line lp26-tl-now';
+    line.setAttribute('aria-hidden', 'true');
+    line.style.top = top;
+    track.appendChild(line);
+    if (scale) {
+      var label = document.createElement('div');
+      label.className = 'lp-cal-now-label';
+      label.setAttribute('aria-hidden', 'true');
+      label.style.top = top;
+      label.textContent = hm(Math.floor(t));
+      scale.appendChild(label);
+    }
+  }
+  /* keep the line moving while the sheet is open (a plain timer: it pauses in the tray) */
+  setInterval(function () {
+    var m = document.getElementById('eventActionModalBg');
+    var box = document.getElementById('lpEventSubs');
+    if (!m || !m.classList.contains('open') || !box || !box.dataset.eventId) return;
+    paintSubNow(evById(box.dataset.eventId));
+  }, 15000);
 
   window.lpRenderEventSub = lpRenderEventSub;
   window.lpLogRender = renderLog;

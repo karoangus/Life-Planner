@@ -367,7 +367,9 @@
       getCapacitorVersion()
         .then(function (v) { installed = v; renderState(); check(false); })
         .catch(function () { renderState(); check(false); });
-      setInterval(function () { check(false); }, CHECK_INTERVAL_MS);
+      /* v25.1: the periodic check is a system-level update check, so it stays alive in the tray */
+      var keep = window.lpKeepAlive || function (f) { return f; };
+      setInterval(keep(function () { check(false); }), CHECK_INTERVAL_MS);
     }
   }
 

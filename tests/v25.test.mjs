@@ -164,7 +164,9 @@ try {
     /* a drag that would overlap the block below is clamped, never overlapped */
     drag(blockOf(first.id), 200);
     const noOverlap = byName('جلسه‌ی یک').off + byName('جلسه‌ی یک').dur <= byName('جلسه‌ی دو').off;
-    /* click to edit: the form fills with the block; save renames it (a tap right after a drag is ignored by design) */
+    /* a real drag is followed by the click that ends it: that one is swallowed (by design) */
+    blockOf(second.id).click();
+    /* the next tap is a real tap: the form fills with the block; save renames it */
     await new Promise(r => setTimeout(r, 450));
     blockOf(second.id).click();
     const editing = document.getElementById('lpSubForm').dataset.edit === second.id && document.getElementById('lpSubTitle').value === 'جلسه‌ی دو';

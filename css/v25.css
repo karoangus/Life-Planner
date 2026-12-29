@@ -217,3 +217,14 @@ html.lp-perf .modal-bg.open .modal{ animation:none; }
   width:34px; height:34px; min-width:34px; min-height:34px; padding:0; border-radius:50%;
   font-size:15px; display:inline-flex; align-items:center; justify-content:center;
 }
+
+/* v25.1 bug fix: the top rail is pointer-events:none (app.css) so the page under it
+   stays usable. Every action in the rail must opt back in, or taps pass through it. */
+.modal-back-rail .lp26-rail-acts,
+.modal-back-rail .lp26-rail-ib,
+.modal-back-rail .modal-save,
+.modal-back-rail .modal-back{ pointer-events:auto; }
+
+/* v25.2 — the orange «now» line on the sub-block track (same look as the calendar) */
+.lp26-tl-now{ z-index:12; }
+.lp26-sub.lp26-sub-live{ box-shadow:0 0 0 1px var(--warn), 0 0 10px rgba(255,181,69,.45); }

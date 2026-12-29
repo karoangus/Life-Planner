@@ -1,12 +1,12 @@
 {
-  "version": "25.1",
+  "version": "25.2",
   "publishedAt": "2026-12-29",
   "channel": "github",
   "notes": "نسخه دسکتاپ (ویندوز) و اندروید + سیستم به‌روزرسانی داخل برنامه",
   "windows": {
-    "url": "https://github.com/karoangus/Life-Planner/releases/download/v25.1/LifePlanner-25.1.0-setup.exe"
+    "url": "https://github.com/karoangus/Life-Planner/releases/download/v25.2/LifePlanner-25.2.0-setup.exe"
   },
   "android": {
-    "url": "https://github.com/karoangus/Life-Planner/releases/download/v25.1/LifePlanner-25.1.0.apk"
+    "url": "https://github.com/karoangus/Life-Planner/releases/download/v25.2/LifePlanner-25.2.0.apk"
   }
 }
