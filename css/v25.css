@@ -185,26 +185,26 @@ html.lp-perf .modal-bg.open .modal{ animation:none; }
 .lp26-rail-acts[hidden], .lp26-rail-acts:empty{ display:none; }
 
 /* ---------- B) sub-blocks: the calendar's own block, on a sheet-sized track ---------- */
-.lp26-tl-wrap{ display:flex; gap:8px; align-items:stretch; margin:6px 0 10px; }
+.lp26-tl-wrap{ display:flex; gap:8px; align-items:stretch; justify-content:center; margin:6px 0 10px; }
 .lp26-tl-scale{ position:relative; flex:0 0 44px; width:44px; }
 .lp26-tl-scale span{
   position:absolute; inset-inline-start:0; transform:translateY(-50%);
   font-size:10px; color:var(--txt-dim); direction:ltr; white-space:nowrap; line-height:1;
 }
 .lp26-tl{
-  position:relative; flex:1 1 auto; min-width:0; overflow:hidden;
+  position:relative; flex:0 0 auto; width:min(100px,100%); overflow:visible;
   border-radius:14px; border:1px dashed var(--line2); background:var(--hover);
 }
 .lp26-tl-line{ position:absolute; left:0; right:0; height:0; border-top:1px dashed rgba(255,255,255,.12); pointer-events:none; }
-.lp26-sub{ left:4px; right:4px; touch-action:none; cursor:grab; user-select:none; -webkit-user-select:none; }
+.lp26-sub{ left:1px; right:1px; touch-action:none; cursor:grab; user-select:none; -webkit-user-select:none; }
 .lp26-sub.lp26-sub-sel{ box-shadow:0 0 0 2px var(--neon), 0 4px 16px rgba(0,229,255,.3); }
 .lp26-sub.lp26-sub-drag{ cursor:grabbing; z-index:4; filter:brightness(1.12); }
 .lp26-sub .lp26-sub-tip{ display:none; font-size:10px; font-weight:800; color:var(--txt); direction:ltr; }
 .lp26-sub.lp26-sub-drag .lp26-sub-tip{ display:block; }
 .lp26-sub.lp26-sub-drag .ev-title{ display:none; }
-.lp26-sub-grip{ position:absolute; left:0; right:0; bottom:0; height:12px; cursor:ns-resize; }
+.lp26-sub-grip{ position:absolute; left:0; right:0; bottom:0; height:6px; cursor:ns-resize; }
 .lp26-sub-grip::after{
-  content:""; position:absolute; left:50%; bottom:4px; width:24px; height:3px; margin-inline-start:-12px;
+  content:""; position:absolute; left:50%; bottom:1px; width:24px; height:3px; margin-inline-start:-12px;
   border-radius:3px; background:rgba(255,255,255,.6);
 }
 .lp26-sub:focus-visible{ outline:2px solid var(--neon); outline-offset:2px; }

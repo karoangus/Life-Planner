@@ -152,11 +152,11 @@ try {
     const laidOut = (() => { const a = byName('جلسه‌ی یک'), b = byName('جلسه‌ی دو'); return a.off === 0 && b.off === 30; })();
     const pointer = (el, type, y) => el.dispatchEvent(new PointerEvent(type, { bubbles: true, cancelable: true, clientY: y, button: 0, pointerId: 7 }));
     const drag = (el, dy) => { pointer(el, 'pointerdown', 300); pointer(el, 'pointermove', 300 + dy); pointer(el, 'pointerup', 300 + dy); };
-    /* drag the second block down 15 minutes (21 px at the sheet scale) */
+    /* drag the second block down 21 px: at the calendar scale (52 px per hour) that is 24 min, snapped to 25 */
     const second = byName('جلسه‌ی دو');
     drag(blockOf(second.id), 21);
     const moved = byName('جلسه‌ی دو').off;
-    /* drag the first block's bottom edge 15 minutes longer: 30 -> 45 (the room ends where the next block starts) */
+    /* drag the first block's bottom edge 21 px longer: 30 -> 55 (the room ends where the moved block starts) */
     const first = byName('جلسه‌ی یک');
     const grip = blockOf(first.id).querySelector('.lp26-sub-grip');
     drag(grip, 21);
@@ -187,8 +187,8 @@ try {
   });
   check('an event opens with its mind map and the sub-block track', subs.open && subs.mm && subs.rows === 2, JSON.stringify(subs));
   check('sub-blocks are laid out in the calendar\'s own block shape (2 blocks)', subs.laidOut, JSON.stringify(subs));
-  check('dragging a sub-block changes its hours (snapped to 5 minutes)', subs.moved === 45, JSON.stringify(subs));
-  check('dragging the bottom edge changes the length, and blocks never overlap', subs.resized === 45 && subs.noOverlap, JSON.stringify(subs));
+  check('dragging a sub-block changes its hours (snapped to 5 minutes)', subs.moved === 55, JSON.stringify(subs));
+  check('dragging the bottom edge changes the length, and blocks never overlap', subs.resized === 55 && subs.noOverlap, JSON.stringify(subs));
   check('clicking a sub-block opens its edit form; saving renames it', subs.editing && subs.renamed, JSON.stringify(subs));
   check('the keyboard moves a sub-block 5 minutes', subs.kbMoved > subs.moved, JSON.stringify(subs));
   check('delete is available in the edit form and removes the block', subs.delBtnShown && subs.afterDelete === 1, JSON.stringify(subs));

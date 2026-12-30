@@ -105,7 +105,7 @@ await page.mouse.move(pos.x, pos.y); await page.mouse.down(); await page.mouse.m
 await wait(250);
 const dragAfter = await S(id => DB.events.find(e => e.id === id).subs, 'bS');
 const moved = dragAfter.find(s => s.id === subIds[1]).off;
-check('B real mouse drag moves a sub-block', moved === dragBefore + 15, `before ${dragBefore} after ${moved}`);
+check('B real mouse drag moves a sub-block', moved === dragBefore + Math.round(Math.round(21 / (52 / 60)) / 5) * 5, `before ${dragBefore} after ${moved}`);
 // tap a block: opens its edit form, the delete icon shows; delete it
 const tapPos = await S(id => { const el = document.querySelector(`#lpEventSubs [data-sub-id="${id}"]`); el.scrollIntoView({ block: 'center' }); const r = el.getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 }; }, subIds[0]);
 await page.mouse.click(tapPos.x, tapPos.y); await wait(250);
@@ -240,7 +240,7 @@ const nowRes = await S(() => {
 });
 await wait(300);
 const nowLine = await S(() => { const l = document.querySelector('#lpSubTrack .lp26-tl-now'); return l ? parseFloat(l.style.top) : null; });
-check('now line is drawn on the sub-block track at the current time', nowLine !== null && Math.abs(nowLine - 30 * 1.4) < 3, String(nowLine));
+check('now line is drawn on the sub-block track at the current time', nowLine !== null && Math.abs(nowLine - 30 * (52 / 60)) < 3, String(nowLine));
 const nowLabel = await S(() => { const l = document.querySelector('#lpEventSubs .lp26-tl-scale .lp-cal-now-label'); return l ? l.textContent.trim() : null; });
 check('now line carries the current time label', !!nowLabel && nowLabel.length >= 4, String(nowLabel));
 const liveIds = await S(() => [...document.querySelectorAll('#lpSubTrack .lp26-sub-live')].map(b => b.dataset.subId));
