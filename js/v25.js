@@ -160,9 +160,12 @@
      name in the middle, the parent's colour), on a track that uses the same
      clock as the event: 1 minute = TL_K px. A block snaps to TL_STEP minutes
      when it is moved or resized, and it can never overlap its neighbours. */
-  var TL_K = 1.4;
+  /* v25.2 — the track uses the calendar's own clock (CAL_PX_HOUR per hour) and
+     its own minimum block height, so a sub-block of N minutes is exactly as
+     tall as a calendar block of N minutes. */
+  var TL_K = (typeof CAL_PX_HOUR === 'number' ? CAL_PX_HOUR : 52) / 60;
   var TL_STEP = 5;
-  var TL_MIN_H = 22;
+  var TL_MIN_H = 10;
   var tlDrag = null;
   var tlSuppressClick = false; // the click that ends a drag is not a tap
 
@@ -182,6 +185,19 @@
       else if (o.off >= room.off + room.dur) room.hi = Math.min(room.hi, o.off);
     });
     return room;
+  }
+  /* v25.2 — same idea as the calendar's gap fit: a block dragged over others
+     lands on the free start nearest to where it was dropped, of the same length. */
+  function fitsAt(ev, id, off, dur, sp) {
+    if (off < 0 || off + dur > sp.d) return false;
+    return subsOf(ev).every(function (o) { return o.id === id || o.off + o.dur <= off || o.off >= off + dur; });
+  }
+  function landingFor(ev, id, dur, want, sp) {
+    var best = null;
+    for (var c = 0; c + dur <= sp.d; c += TL_STEP) {
+      if (fitsAt(ev, id, c, dur, sp) && (best === null || Math.abs(c - want) < Math.abs(best - want))) best = c;
+    }
+    return best;
   }
   function firstFit(ev, dur, sp) {
     var list = subsOf(ev).sort(function (a, b) { return a.off - b.off; });
@@ -300,8 +316,12 @@
     d.moved = true;
     var mins = Math.round(dy / TL_K);
     if (d.mode === 'move') {
-      d.off = Math.max(d.lo, Math.min(snap(d.off0 + mins), d.hi - d.dur0));
+      var want = Math.max(0, Math.min(snap(d.off0 + mins), d.sp.d - d.dur0));
+      var land = landingFor(d.ev, d.id, d.dur0, want, d.sp);
+      d.refused = land === null;
+      d.off = land === null ? d.off0 : land;
       d.dur = d.dur0;
+      d.el.classList.toggle('lp-resize-blocked', d.refused);
     } else {
       d.off = d.off0;
       var room = Math.min(d.hi, d.sp.d) - d.off0;
@@ -319,6 +339,7 @@
     tlDrag = null;
     if (!d.moved) return; // a plain tap: the click handler opens the edit form
     tlSuppressClick = true;
+    if (d.refused) { toast('⛔ جای خالی برای این بلوک نیست'); lpRenderEventSub(d.ev); return; }
     if (d.off === d.off0 && d.dur === d.dur0) { lpRenderEventSub(d.ev); return; }
     var msg = d.off !== d.off0 ? '↕️ بلوک فرعی جابه‌جا شد' : '⏱️ مدت بلوک فرعی عوض شد';
     var before = JSON.parse(JSON.stringify(d.ev.subs || []));
@@ -394,8 +415,9 @@
     var sp = spanOf(ev);
     var room = roomFor(ev, id, sp);
     if (!room.s) return;
-    var next = Math.max(room.lo, Math.min(room.off + delta, room.hi - room.dur));
-    if (next === room.off) { toast('⚠️ دیگر جایی برای جابه‌جایی نیست'); return; }
+    var want = Math.max(0, Math.min(room.off + delta, sp.d - room.dur));
+    var next = landingFor(ev, id, room.dur, want, sp);
+    if (next === null || next === room.off) { toast('⚠️ دیگر جایی برای جابه‌جایی نیست'); return; }
     var before = JSON.parse(JSON.stringify(ev.subs || []));
     room.s.off = next;
     commitSubs(ev, before, '↕️ بلوک فرعی جابه‌جا شد');

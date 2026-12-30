@@ -275,16 +275,34 @@ try{
   ok('one color change repaints the rest block without touching the event');
 
   /* ---------- 11. delete lives in the same sheet, with an undo pill ---------- */
-  const deleted = await page.evaluate(()=>{
+  /* v25.2 bug: the button lived in the colour sheet, so the rest block's own
+     edit sheet had no delete. Check that the button is in that sheet, on
+     screen, not covered, and then press it with a real mouse click. */
+  const delSpot = await page.evaluate(()=>new Promise(res=>{
     const ev=DB.events.find(e=>e.rest);
     onEventBlockClick(ev.id,3);
-    document.getElementById('eRestDeleteBtn').click();
-    return {
-      count:DB.events.length,
-      modal:document.getElementById('eventModalBg').classList.contains('open'),
-      undo:!!document.querySelector('#toast [data-lp-undo="event"]')
-    };
-  });
+    setTimeout(()=>{
+      const b=document.getElementById('eRestDeleteBtn');
+      const rc=b.getBoundingClientRect();
+      const hit=document.elementFromPoint(rc.left+rc.width/2, rc.top+rc.height/2);
+      res({
+        inEditSheet: !!b.closest('#eventModalBg') && document.getElementById('eventModalBg').classList.contains('open'),
+        shown: rc.width>0 && rc.height>0 && getComputedStyle(b).display!=='none',
+        covered: !(hit && (hit===b || b.contains(hit))),
+        x: rc.left+rc.width/2, y: rc.top+rc.height/2
+      });
+    },300);
+  }));
+  assert.equal(delSpot.inEditSheet,true,'the delete button is in the rest block\'s own edit sheet');
+  assert.equal(delSpot.shown,true,'the delete button is visible in that sheet');
+  assert.equal(delSpot.covered,false,'nothing covers the delete button');
+  await page.mouse.click(delSpot.x, delSpot.y);
+  await new Promise(r=>setTimeout(r,300));
+  const deleted = await page.evaluate(()=>({
+    count:DB.events.length,
+    modal:document.getElementById('eventModalBg').classList.contains('open'),
+    undo:!!document.querySelector('#toast [data-lp-undo="event"]')
+  }));
   assert.deepEqual(deleted,{count:0,modal:false,undo:true});
   ok('the rest block deletes from its sheet and leaves an undo pill behind');
 
